@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "JURION",
+    "slug": "jurion",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "platforms": ["ios", "android"],
+    "ios": { "bundleIdentifier": "in.jurion.app" },
+    "android": { "package": "in.jurion.app" }
+  }
+}
+

@@ -1,0 +1,132 @@
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.button svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.button-small {
+  min-height: 38px;
+  padding-inline: 16px;
+  border-radius: 6px;
+}
+
+.button-primary {
+  color: var(--white);
+  background: var(--navy);
+  box-shadow: none;
+}
+
+.button-primary:hover:not(:disabled) {
+  background: #102c4d;
+}
+
+.button-red {
+  color: var(--white);
+  background: var(--red);
+}
+
+.button-red:hover:not(:disabled) {
+  background: #b91823;
+}
+
+.button-outline {
+  color: var(--navy);
+  border-color: #b9c5d5;
+  background: var(--white);
+}
+
+.button-outline:hover:not(:disabled) {
+  border-color: var(--navy);
+  background: var(--white);
+}
+
+.button-light {
+  color: var(--navy);
+  background: var(--white);
+  box-shadow: none;
+}
+
+:focus-visible {
+  outline: 3px solid rgba(23, 54, 95, 0.32);
+  outline-offset: 2px;
+}
+
+.button-light:hover:not(:disabled) {
+  background: #f0f4fb;
+}
+

@@ -1,0 +1,48 @@
+const ROLES = Object.freeze({
+  SUPER_ADMIN: "super_admin",
+  OPERATIONS_ADMIN: "operations_admin",
+  FINANCE_ADMIN: "finance_admin",
+  SUPPORT_ADMIN: "support_admin",
+  INDIVIDUAL_USER: "individual_user",
+  ADVOCATE: "advocate",
+  LAW_STUDENT: "law_student",
+  INSTITUTION_OWNER: "institution_owner",
+  FACULTY: "faculty",
+  STUDENT: "student",
+  ORGANIZATION_MEMBER: "organization_member",
+});
+
+const ADMIN_ROLES = [
+  ROLES.SUPER_ADMIN,
+  ROLES.OPERATIONS_ADMIN,
+  ROLES.FINANCE_ADMIN,
+  ROLES.SUPPORT_ADMIN,
+];
+
+const INSTITUTION_ROLES = [
+  ROLES.INSTITUTION_OWNER,
+  ROLES.FACULTY,
+  ROLES.STUDENT,
+  ROLES.ORGANIZATION_MEMBER,
+];
+
+const PUBLIC_REGISTRATION_ROLES = [
+  ROLES.INDIVIDUAL_USER,
+  ROLES.ADVOCATE,
+  ROLES.LAW_STUDENT,
+];
+
+const INSTITUTION_PRODUCTS = Object.freeze({
+  TEAMS: "JURION_TEAMS",
+  CAMPUS: "JURION_CAMPUS",
+  ENTERPRISE: "JURION_ENTERPRISE",
+});
+
+module.exports = {
+  ROLES,
+  ADMIN_ROLES,
+  INSTITUTION_ROLES,
+  PUBLIC_REGISTRATION_ROLES,
+  INSTITUTION_PRODUCTS,
+};
+

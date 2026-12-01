@@ -1,0 +1,286 @@
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--paper);
+}
+
+.auth-showcase {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 36px 42px;
+  overflow: hidden;
+  color: var(--white);
+  background: linear-gradient(rgba(17, 28, 45, 0.28), rgba(17, 28, 45, 0.68)), url("/supreme-court-india.png") center 50% / cover no-repeat;
+}
+
+.auth-showcase-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.auth-back-link {
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px;
+  background: rgba(6, 26, 56, 0.55);
+  backdrop-filter: blur(8px);
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.auth-back-link:hover {
+  background: rgba(6, 26, 56, 0.82);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+.auth-showcase-body {
+  position: relative;
+  z-index: 1;
+  max-width: 500px;
+  margin-top: auto;
+  margin-bottom: 18px;
+  padding: 24px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(17, 28, 45, 0.72);
+  backdrop-filter: blur(10px);
+}
+
+.auth-showcase-body h2 {
+  margin: 10px 0 10px;
+  color: var(--white);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.auth-showcase-body p {
+  margin: 0 0 18px;
+  color: #e3ebf5;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.auth-highlights {
+  display: grid;
+  gap: 10px;
+}
+
+.auth-highlight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.auth-highlight-num {
+  color: #a9c1df;
+  font-size: 11px;
+  font-weight: 750;
+  padding-top: 2px;
+}
+
+.auth-highlight-item strong {
+  display: block;
+  color: var(--white);
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.auth-highlight-item small {
+  color: #d0dced;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.auth-showcase-footer {
+  position: relative;
+  z-index: 1;
+  color: #d7e3f2;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.auth-form-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 28px;
+  background: var(--paper);
+}
+
+.auth-form-card {
+  width: min(470px, 100%);
+  padding: 34px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  box-shadow: var(--shadow-md);
+}
+
+.auth-card-brand {
+  margin-bottom: 14px;
+}
+
+.auth-form-header {
+  margin-bottom: 22px;
+}
+
+.auth-form-header h1 {
+  margin: 10px 0 6px;
+  color: var(--deep-navy);
+  font-size: 27px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.auth-form-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap input {
+  padding-right: 68px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 10px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: #eff3f9;
+  color: var(--navy);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.password-toggle-btn:hover {
+  background: #e1e9f5;
+}
+
+.role-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.role-option-btn {
+  padding: 10px 8px;
+  border: 1px solid #d4dde9;
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.role-option-btn.active {
+  border-color: var(--navy);
+  background: #edf3fb;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.auth-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.auth-legal-note {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.auth-legal-note a {
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-showcase {
+    min-height: 260px;
+    padding: 20px;
+    background-position: center 48%;
+  }
+
+  .auth-showcase-body {
+    padding: 16px 18px;
+    margin-top: 40px;
+    margin-bottom: 10px;
+  }
+
+  .auth-showcase-body p,
+  .auth-highlights {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .auth-showcase {
+    min-height: 220px;
+    padding: 16px;
+  }
+
+  .auth-form-panel {
+    padding: 20px 14px;
+  }
+
+  .auth-form-card {
+    padding: 24px 18px;
+  }
+
+  .role-selector-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-form-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

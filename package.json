@@ -1,0 +1,13 @@
+{
+  "name": "jurion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JURION legal research platform with React web, Express API, and React Native clients",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend test",
+    "seed:backend": "npm --prefix backend run seed"
+  }
+}
