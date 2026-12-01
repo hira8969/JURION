@@ -2,6 +2,7 @@ const paymentService = require("../services/paymentService");
 const invoiceService = require("../services/invoiceService");
 const { verifyWebhookSignature } = require("../integrations/payments/webhookHandler");
 const { sendSuccess, AppError } = require("../utils/apiResponse");
+const { assertPaymentsEnabled } = require("../services/paymentAvailability");
 
 async function createOrder(req, res, next) {
   try {
@@ -33,6 +34,7 @@ async function verifyPayment(req, res, next) {
 
 async function webhook(req, res, next) {
   try {
+    assertPaymentsEnabled();
     const sig = req.headers["x-razorpay-signature"] || req.headers["x-jurion-webhook-signature"] || "";
     if (typeof req.rawBody !== "string") {
       throw new AppError("Raw webhook body is unavailable for signature verification.", 400, "missing_webhook_body");

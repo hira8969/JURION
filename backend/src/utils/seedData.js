@@ -6,11 +6,17 @@ const User = require("../models/User");
 const Wallet = require("../models/Wallet");
 const { ROLES } = require("../constants/roles");
 const logger = require("./logger");
-
-const adminEmail = "admin@jurion.in";
-const adminPassword = "Admin@Jurion2026!";
+const environment = require("../config/environment");
 
 async function ensureSeedAdmin() {
+  if (environment.nodeEnv === "production") {
+    throw new Error("Seed-admin bootstrap is disabled in production.");
+  }
+  const adminEmail = String(process.env.DEV_SEED_ADMIN_EMAIL || "").toLowerCase().trim();
+  const adminPassword = process.env.DEV_SEED_ADMIN_PASSWORD || "";
+  if (!adminEmail || !adminPassword || adminPassword.length < 12) {
+    throw new Error("Set DEV_SEED_ADMIN_EMAIL and a DEV_SEED_ADMIN_PASSWORD of at least 12 characters to create the development admin.");
+  }
   let admin = await User.findOne({ email: adminEmail });
   if (!admin) {
     const passwordHash = await bcrypt.hash(adminPassword, 12);

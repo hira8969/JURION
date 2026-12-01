@@ -34,5 +34,9 @@ function startReservationCleanupJob(intervalMs = 5 * 60 * 1000) {
   return timer;
 }
 
-module.exports = { releaseExpiredReservations, startReservationCleanupJob };
+function stopReservationCleanupJob(timer) {
+  if (timer) clearInterval(timer);
+}
+
+module.exports = { releaseExpiredReservations, startReservationCleanupJob, stopReservationCleanupJob };
 

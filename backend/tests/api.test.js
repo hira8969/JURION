@@ -5,8 +5,10 @@ const request = require("supertest");
 process.env.NODE_ENV = "test";
 process.env.JURION_ENABLE_LEGAL_API = "false";
 process.env.PAYMENT_PROVIDER = "sandbox";
+process.env.REDIS_URL = "";
 
 const app = require("../src/app");
+const environment = require("../src/config/environment");
 const { chunkText, retrieveRelevantChunks } = require("../src/integrations/ai/ragService");
 const { buildPrompt } = require("../src/integrations/ai/promptManager");
 const { mapSearchResponse, mapDocumentResponse } = require("../src/integrations/indianKanoon/kanoonMapper");
@@ -16,6 +18,8 @@ const { requireRoles, requireInstitutionAccess } = require("../src/middleware/ro
 const { sanitizeMiddleware } = require("../src/middleware/validationMiddleware");
 const { assertReservationOwnership, validateCreditAmount } = require("../src/services/walletService");
 const { ROLES } = require("../src/constants/roles");
+const paymentService = require("../src/services/paymentService");
+const adminService = require("../src/services/adminService");
 
 test("GET /api/v1/health returns ok and integration status without secrets", async () => {
   const res = await request(app).get("/api/v1/health");
@@ -23,6 +27,25 @@ test("GET /api/v1/health returns ok and integration status without secrets", asy
   assert.equal(res.body.success, true);
   assert.equal(res.body.data.status, "ok");
   assert.equal(res.body.data.integrations.indianKanoonConfigured, false);
+});
+
+test("GET /api/v1/ready reports unavailable until MongoDB is connected", async () => {
+  const res = await request(app).get("/api/v1/ready");
+  assert.equal(res.status, 503);
+  assert.equal(res.body.data.status, "not_ready");
+  assert.equal(res.body.data.dependencies.database, false);
+  assert.equal(res.body.data.dependencies.redis, true);
+});
+
+test("CORS accepts the configured Amplify frontend and rejects unrelated origins", async () => {
+  const corsOptions = require("../src/config/cors");
+  const allowed = await new Promise((resolve, reject) => {
+    corsOptions.origin("https://jurion.amplify.app", (error, accepted) => error ? reject(error) : resolve(accepted));
+  });
+  assert.equal(allowed, true);
+  await assert.rejects(new Promise((resolve, reject) => {
+    corsOptions.origin("https://unrelated.example.test", (error, accepted) => error ? reject(error) : resolve(accepted));
+  }));
 });
 
 test("GET /api/v1/docs returns OpenAPI 3.0 specification", async () => {
@@ -67,6 +90,35 @@ test("POST /api/v1/payments/webhook rejects invalid signature", async () => {
     .send({ event: "payment.captured" });
   assert.equal(res.status, 401);
   assert.equal(res.body.error.code, "invalid_webhook_signature");
+});
+
+test("disabled payments reject all payment mutations without creating fake success", async () => {
+  const originalProvider = environment.payment.provider;
+  const originalEnabled = environment.payment.enabled;
+  environment.payment.provider = "disabled";
+  environment.payment.enabled = false;
+  try {
+    for (const [method, path] of [
+      ["post", "/api/v1/payments/create-order"],
+      ["post", "/api/v1/payments/verify"],
+      ["post", "/api/v1/payments/refunds"],
+      ["post", "/api/v1/payments/webhook"],
+    ]) {
+      const res = await request(app)[method](path).send({});
+      assert.equal(res.status, 503, `${method.toUpperCase()} ${path}`);
+      assert.equal(res.body.error.code, "payments_disabled");
+      assert.match(res.body.error.message, /disabled/i);
+    }
+
+    await assert.rejects(paymentService.createOrder({}), { code: "payments_disabled", statusCode: 503 });
+    await assert.rejects(paymentService.verifyPayment({}), { code: "payments_disabled", statusCode: 503 });
+    await assert.rejects(paymentService.handlePaymentWebhook({ event: "payment.captured" }), { code: "payments_disabled", statusCode: 503 });
+    await assert.rejects(paymentService.requestRefund({}), { code: "payments_disabled", statusCode: 503 });
+    await assert.rejects(adminService.processRefund({}), { code: "payments_disabled", statusCode: 503 });
+  } finally {
+    environment.payment.provider = originalProvider;
+    environment.payment.enabled = originalEnabled;
+  }
 });
 
 test("RBAC middleware enforces roles and Super Admin override", () => {

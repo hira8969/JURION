@@ -7,6 +7,18 @@ const mongoose = require("mongoose");
 const { getRedisClient } = require("../utils/redisClient");
 const { isUsingMemoryDatabase } = require("../config/database");
 
+async function withTimeout(promise, timeoutMs) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function health(req, res) {
   res.setHeader("Cache-Control", "no-store");
   return sendSuccess(res, {
@@ -25,11 +37,22 @@ function health(req, res) {
 
 async function readiness(_req, res) {
   res.setHeader("Cache-Control", "no-store");
-  const dbReady = mongoose.connection.readyState === 1;
+  let dbReady = mongoose.connection.readyState === 1 &&
+    (environment.nodeEnv !== "production" || !isUsingMemoryDatabase());
+  if (dbReady) {
+    try {
+      const pingResult = await withTimeout(mongoose.connection.db.admin().ping(), 2000);
+      dbReady = pingResult !== false;
+    } catch {
+      dbReady = false;
+    }
+  }
   let redisReady = true;
   const redis = getRedisClient();
   if (redis) {
-    try { redisReady = (await redis.ping()) === "PONG"; } catch { redisReady = false; }
+    try {
+      redisReady = await withTimeout(redis.ping().then((value) => value === "PONG"), 2000);
+    } catch { redisReady = false; }
   }
   const ready = dbReady && redisReady;
   return sendSuccess(res, {

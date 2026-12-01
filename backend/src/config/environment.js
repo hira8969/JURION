@@ -4,26 +4,32 @@ const nodeEnv = process.env.NODE_ENV || "development";
 const aiApiKey = process.env.AI_API_KEY || process.env.OPENAI_API_KEY || "";
 const aiProvider = process.env.AI_PROVIDER || (aiApiKey ? "openai" : "sandbox");
 const paymentProvider = process.env.PAYMENT_PROVIDER || "sandbox";
+const configuredPort = process.env.PORT === undefined ? 5000 : Number(process.env.PORT);
 const accessSecret = process.env.JWT_ACCESS_SECRET || "jurion_dev_access_secret_do_not_use_in_prod";
 const refreshSecret = process.env.JWT_REFRESH_SECRET || "jurion_dev_refresh_secret_do_not_use_in_prod";
+const productionFrontendOrigin = "https://jurion.amplify.app";
+
+function isStrongProductionSecret(value) {
+  return value.length >= 32 && new Set(value).size >= 16 && value === value.trim() && !value.includes("do_not_use_in_prod");
+}
 
 if (nodeEnv === "production") {
   const problems = [];
-  if (accessSecret.length < 32 || accessSecret.includes("do_not_use_in_prod")) {
+  if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
+    problems.push("PORT must be an integer between 1 and 65535.");
+  }
+  if (!isStrongProductionSecret(accessSecret)) {
     problems.push("JWT_ACCESS_SECRET must be a unique secret of at least 32 characters.");
   }
-  if (refreshSecret.length < 32 || refreshSecret.includes("do_not_use_in_prod")) {
+  if (!isStrongProductionSecret(refreshSecret)) {
     problems.push("JWT_REFRESH_SECRET must be a unique secret of at least 32 characters.");
   }
   if (accessSecret === refreshSecret) {
     problems.push("JWT access and refresh secrets must be different.");
   }
   const productionMongoUri = process.env.MONGO_URI || "";
-  if (!productionMongoUri || /localhost|127\.0\.0\.1/.test(productionMongoUri)) {
-    problems.push("MONGO_URI must point to a persistent production MongoDB deployment.");
-  }
-  if (!productionMongoUri.includes("replicaSet=") && !productionMongoUri.startsWith("mongodb+srv://")) {
-    problems.push("Production MONGO_URI must use a replica set so wallet and payment transactions are supported.");
+  if (!productionMongoUri.startsWith("mongodb+srv://") || /localhost|127\.0\.0\.1|<|>/.test(productionMongoUri)) {
+    problems.push("MONGO_URI must be a configured MongoDB Atlas SRV connection for production.");
   }
   if (process.env.TRUST_PROXY === "true" && (!Number.isInteger(Number(process.env.TRUST_PROXY_HOPS)) || Number(process.env.TRUST_PROXY_HOPS) < 1)) {
     problems.push("TRUST_PROXY_HOPS must be a positive integer when TRUST_PROXY=true.");
@@ -40,8 +46,8 @@ if (nodeEnv === "production") {
   if (paymentProvider === "sandbox") {
     problems.push("PAYMENT_PROVIDER=sandbox cannot be used in production.");
   }
-  if (paymentProvider !== "razorpay" && paymentProvider !== "sandbox") {
-    problems.push("PAYMENT_PROVIDER must be 'razorpay' or 'sandbox'; other providers are not implemented.");
+  if (!new Set(["razorpay", "sandbox", "disabled"]).has(paymentProvider)) {
+    problems.push("PAYMENT_PROVIDER must be 'razorpay', 'sandbox', or 'disabled'.");
   }
   if (paymentProvider === "razorpay" && !process.env.RAZORPAY_KEY_ID.startsWith("rzp_live_")) {
     problems.push("Production must use a live Razorpay key (rzp_live_*).");
@@ -64,7 +70,7 @@ if (nodeEnv === "production") {
 }
 
 const environment = {
-  port: Number(process.env.PORT) || 5000,
+  port: Number.isInteger(configuredPort) && configuredPort >= 1 && configuredPort <= 65535 ? configuredPort : 5000,
   nodeEnv,
   apiPrefix: process.env.API_PREFIX || "/api/v1",
   mongoUri: process.env.MONGO_URI || "mongodb://127.0.0.1:27017/jurion",
@@ -77,10 +83,14 @@ const environment = {
     accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || "15m",
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
   },
-  corsOrigins: (process.env.CORS_ORIGINS || "http://localhost:5173,http://localhost:3000")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  corsOrigins: [...new Set([
+    productionFrontendOrigin,
+    ...(nodeEnv === "production" ? [] : ["http://localhost:5173", "http://localhost:3000"]),
+    ...(process.env.CORS_ORIGINS || "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  ])],
   indianKanoon: {
     token: process.env.INDIANKANOON_API_TOKEN || "",
     enabled: process.env.JURION_ENABLE_LEGAL_API === "true",
@@ -96,6 +106,7 @@ const environment = {
   },
   payment: {
     provider: paymentProvider,
+    enabled: paymentProvider !== "disabled",
     razorpayKeyId: process.env.RAZORPAY_KEY_ID || "",
     razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || "",
     razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || "",

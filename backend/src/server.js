@@ -3,7 +3,7 @@ const environment = require("./config/environment");
 const { connectDatabase, disconnectDatabase } = require("./config/database");
 const { ensureDefaultTariffsAndPackages } = require("./services/creditService");
 const { ensureSeedAdmin } = require("./utils/seedData");
-const { startReservationCleanupJob } = require("./jobs/reservationCleanupJob");
+const { startReservationCleanupJob, stopReservationCleanupJob } = require("./jobs/reservationCleanupJob");
 const logger = require("./utils/logger");
 const { getRedisClient } = require("./utils/redisClient");
 
@@ -13,7 +13,7 @@ async function startServer() {
   if (environment.nodeEnv === "development" && environment.devSeedAdmin) {
     await ensureSeedAdmin();
   }
-  startReservationCleanupJob();
+  const cleanupTimer = startReservationCleanupJob();
 
   const server = app.listen(environment.port, "0.0.0.0", () => {
     logger.info("server_started", {
@@ -40,6 +40,7 @@ async function startServer() {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info("server_shutting_down", { signal });
+    stopReservationCleanupJob(cleanupTimer);
     const timeout = setTimeout(() => {
       logger.error("server_shutdown_timeout", { signal });
       server.closeAllConnections?.();
@@ -48,12 +49,18 @@ async function startServer() {
     server.close(async (closeError) => {
       try {
         if (closeError) throw closeError;
+      } catch (error) {
+        logger.error("server_http_shutdown_failed", { message: error.message });
+      }
+
+      try {
         const redis = getRedisClient();
         if (redis) await redis.quit().catch(() => redis.disconnect());
         await disconnectDatabase();
         clearTimeout(timeout);
-        process.exitCode = 0;
+        process.exitCode = closeError ? 1 : 0;
       } catch (error) {
+        clearTimeout(timeout);
         logger.error("server_shutdown_failed", { message: error.message });
         process.exitCode = 1;
       }

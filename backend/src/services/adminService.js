@@ -15,6 +15,7 @@ const DemoEnquiry = require("../models/DemoEnquiry");
 const { debitWallet } = require("./walletService");
 const { recordAudit } = require("./auditService");
 const { AppError } = require("../utils/apiResponse");
+const { assertPaymentsEnabled } = require("./paymentAvailability");
 
 async function getDashboardStats() {
   const [
@@ -123,6 +124,7 @@ async function upsertCreditTariff({ adminUser, operation, payload }) {
 }
 
 async function processRefund({ adminUser, refundId, status }) {
+  assertPaymentsEnabled();
   const mongoose = require("mongoose");
   const session = await mongoose.startSession();
   let refund;

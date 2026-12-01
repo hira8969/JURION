@@ -29,6 +29,9 @@ async function connectDatabase(uriOverride) {
   }
 
   const targetUri = uriOverride || environment.mongoUri;
+  if (environment.nodeEnv === "production" && (!targetUri.startsWith("mongodb+srv://") || uriOverride)) {
+    throw new Error("Production database connections must use the configured MongoDB Atlas SRV URI.");
+  }
   mongoose.set("strictQuery", true);
 
   const isRemoteAtlas = targetUri.startsWith("mongodb+srv://");
@@ -53,9 +56,9 @@ async function connectDatabase(uriOverride) {
     if (!canFallback) {
       if (isRemoteAtlas) {
         logger.error("database_atlas_connection_failed", {
-          message:
-            "MongoDB Atlas connection failed. Ensure your current IP address is whitelisted in Atlas Network Access (or 0.0.0.0/0 for dev) and MONGO_URI is valid.",
-          error: error.message,
+          message: "MongoDB Atlas connection failed. Check Atlas network access, credentials, and cluster availability.",
+          errorName: error.name,
+          errorCode: error.code,
         });
       }
       throw error;

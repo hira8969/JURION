@@ -11,8 +11,10 @@ const { createNotification } = require("./notificationService");
 const { recordAudit } = require("./auditService");
 const { AppError } = require("../utils/apiResponse");
 const mongoose = require("mongoose");
+const { assertPaymentsEnabled } = require("./paymentAvailability");
 
 async function createOrder({ user, packageId, couponCode = "" }) {
+  assertPaymentsEnabled();
   const pkg = await CreditPackage.findOne({ _id: packageId, active: true });
   if (!pkg) {
     throw new AppError("Selected credit package is not available.", 404, "package_not_found");
@@ -164,6 +166,7 @@ async function settleVerifiedPayment(payment, { providerPaymentId, verifiedVia }
 }
 
 async function verifyPayment({ userId, orderId, providerOrderId, providerPaymentId, signature }) {
+  assertPaymentsEnabled();
   const payment = await Payment.findOne({ orderId, userId });
   if (!payment) {
     throw new AppError("Payment order not found.", 404, "payment_not_found");
@@ -197,6 +200,7 @@ async function verifyPayment({ userId, orderId, providerOrderId, providerPayment
 }
 
 async function handlePaymentWebhook(payload) {
+  assertPaymentsEnabled();
   const event = payload?.event;
   const entity = payload?.payload?.payment?.entity;
   if (event === "payment.captured" && entity?.order_id) {
@@ -223,6 +227,7 @@ async function listUserPaymentHistory(userId) {
 }
 
 async function requestRefund({ userId, paymentId, reason }) {
+  assertPaymentsEnabled();
   const payment = await Payment.findOne({ _id: paymentId, userId, status: "verified" });
   if (!payment) {
     throw new AppError("Verified payment record not found.", 404, "payment_not_found");
