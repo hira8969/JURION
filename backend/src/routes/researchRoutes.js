@@ -9,8 +9,10 @@ router.use(authenticate);
 
 router.post("/search", legalApiLimiter, researchController.search);
 router.get("/search", legalApiLimiter, researchController.search);
+router.get("/cases/:cnr", legalApiLimiter, researchController.getEcourtsIndiaCase);
 router.get("/history", researchController.getHistory);
 router.get("/history/:id", researchController.getHistoryItem);
+router.delete("/history/:id", researchController.deleteHistoryItem);
 router.get("/saved", researchController.getSavedJudgments);
 router.post("/saved", researchController.saveJudgment);
 router.delete("/saved/:id", researchController.deleteSavedJudgment);

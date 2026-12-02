@@ -33,7 +33,7 @@ export function UserLayout() {
           <SidebarButton close onClick={() => setSidebarOpen(false)} />
         </div>
         <nav className="sidebar-nav" aria-label="User application navigation">
-          {userNavLinks.map((item) => (
+          {userNavLinks.filter((item) => !item.roles || item.roles.includes(user?.role)).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

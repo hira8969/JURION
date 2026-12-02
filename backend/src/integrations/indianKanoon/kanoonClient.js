@@ -20,7 +20,11 @@ function getRetryDelayMs(response, attempt) {
 }
 
 function isConnectorConfigured() {
-  return Boolean(environment.indianKanoon.enabled && environment.indianKanoon.token);
+  return Boolean(
+    environment.indianKanoon.enabled &&
+    environment.indianKanoon.token &&
+    environment.indianKanoon.commercialApprovalVerified
+  );
 }
 
 async function logUsage({ requestId, userId, institutionId, operation, endpoint, httpStatus, attempts, durationMs, status }) {
@@ -49,6 +53,9 @@ async function requestKanoon({ operation, endpoint, userId = null, institutionId
   const startedAt = Date.now();
 
   if (!isConnectorConfigured()) {
+    const approvalMissing = environment.indianKanoon.enabled &&
+      environment.indianKanoon.token &&
+      !environment.indianKanoon.commercialApprovalVerified;
     await logUsage({
       requestId,
       userId,
@@ -58,12 +65,14 @@ async function requestKanoon({ operation, endpoint, userId = null, institutionId
       httpStatus: 503,
       attempts: 0,
       durationMs: Date.now() - startedAt,
-      status: "unavailable",
+      status: approvalMissing ? "not_authorized" : "unavailable",
     });
     throw new AppError(
-      "Legal search is unavailable because the Indian Kanoon connector is not configured. No credits were charged.",
+      approvalMissing
+        ? "Legal search is disabled until written commercial approval for the Indian Kanoon API is verified. No credits were charged."
+        : "Legal search is unavailable because the Indian Kanoon connector is not enabled or its API token is missing. No credits were charged.",
       503,
-      "connector_unavailable"
+      approvalMissing ? "connector_not_authorized" : "connector_unavailable"
     );
   }
 

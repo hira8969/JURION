@@ -22,7 +22,11 @@ async function updateMe(req, res, next) {
 
 async function getSessions(req, res, next) {
   try {
-    const sessions = await userService.listSessions(req.user._id);
+    const sessions = await userService.listSessions(req.user._id, {
+      ipAddress: req.ip,
+      userAgent: req.headers["user-agent"] || "",
+      familyId: req.authSessionFamilyId || "",
+    });
     return sendSuccess(res, { data: { sessions } });
   } catch (err) {
     return next(err);

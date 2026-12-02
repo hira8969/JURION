@@ -11,6 +11,10 @@ const apiConfig = {
       metadata: 2,
     },
   },
+  ecourtsIndia: {
+    timeoutMs: 12000,
+    pageSize: 20,
+  },
   rateLimiting: {
     windowMs: 60000,
     maxRequestsPerMinute: 60,

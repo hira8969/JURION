@@ -18,14 +18,17 @@ export function DocumentAnalysisPage() {
     setError("");
     try {
       let data;
+      const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `document-analysis-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       if (file) {
         const formData = new FormData();
         formData.append("document", file);
         formData.append("query", query);
         if (documentText) formData.append("documentText", documentText);
-        data = await aiService.analyseDocument(formData, true);
+        data = await aiService.analyseDocument(formData, true, { idempotencyKey });
       } else {
-        data = await aiService.analyseDocument({ documentText, query }, false);
+        data = await aiService.analyseDocumentRequest({ documentText, query }, { idempotencyKey });
       }
       setResult(data);
       await refreshWallet();
@@ -42,7 +45,7 @@ export function DocumentAnalysisPage() {
         <div>
           <span className="eyebrow">Confidential document intelligence</span>
           <h1>Document Analysis</h1>
-          <p>Upload a plain text document or paste its contents for analysis.</p>
+          <p>Upload a TXT, searchable PDF, or DOCX document, or paste its contents for analysis.</p>
         </div>
         <span className="credit-pill">Estimated Charge: {getTariffCredits("document_analysis") ?? 40} credits</span>
       </div>
@@ -50,9 +53,9 @@ export function DocumentAnalysisPage() {
         {error && <div className="alert alert-error">{error}</div>}
         <form className="form-grid" onSubmit={handleSubmit}>
           <div className="form-field">
-            <label htmlFor="doc-file">Upload a document (.txt)</label>
-            <input id="doc-file" type="file" accept=".txt,text/plain" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            <small className="form-help">TXT files are supported for upload. For PDF, Word, or other formats, paste the document text below.</small>
+            <label htmlFor="doc-file">Upload a document</label>
+            <input id="doc-file" type="file" accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            <small className="form-help">Searchable PDF and DOCX files are supported. Scanned PDFs need OCR before upload.</small>
           </div>
           <div className="form-field">
             <label htmlFor="doc-text">Or Paste Document Text</label>

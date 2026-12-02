@@ -10,9 +10,15 @@ export function ProfileSettingsPage() {
   const [name, setName] = useState(user?.name || "");
   const [phone, setPhone] = useState(user?.phone || "");
   const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sessionError, setSessionError] = useState("");
+  const [revokingSessions, setRevokingSessions] = useState(false);
 
   useEffect(() => {
-    userService.getSessions().then(setSessions).catch(() => {});
+    userService.getSessions()
+      .then(setSessions)
+      .catch((error) => setSessionError(extractErrorMessage(error, "Could not load active sessions.")))
+      .finally(() => setSessionsLoading(false));
   }, []);
 
   async function handleSave(e) {
@@ -27,9 +33,16 @@ export function ProfileSettingsPage() {
   }
 
   async function handleRevokeAll() {
-    await userService.revokeAllSessions();
-    setSessions([]);
-    notify("All other active sessions revoked.");
+    setRevokingSessions(true);
+    try {
+      await userService.revokeAllSessions();
+      setSessions([]);
+      notify("All active sessions revoked. Sign in again to continue.");
+    } catch (error) {
+      setSessionError(extractErrorMessage(error, "Could not revoke active sessions."));
+    } finally {
+      setRevokingSessions(false);
+    }
   }
 
   return (
@@ -60,30 +73,49 @@ export function ProfileSettingsPage() {
       </div>
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-          <h3 style={{ margin: 0 }}>Active Sessions ({sessions.length})</h3>
-          <button type="button" className="button button-outline button-small" onClick={handleRevokeAll}>
-            Revoke All Sessions
+          <h3 style={{ margin: 0 }}>Active Sessions ({sessionsLoading ? "…" : sessions.length})</h3>
+          <button type="button" className="button button-outline button-small" onClick={handleRevokeAll} disabled={revokingSessions || sessionsLoading || sessions.length === 0}>
+            {revokingSessions ? "Revoking…" : "Revoke All Sessions"}
           </button>
         </div>
+        {sessionError && <div className="alert alert-error" role="alert">{sessionError}</div>}
         <div className="data-table-wrap">
           <table className="data-table">
             <thead>
-              <tr><th>IP Address</th><th>User Agent</th><th>Created</th></tr>
+              <tr><th>Device / Browser</th><th>IP Address</th><th>Signed In</th><th>Expires</th></tr>
             </thead>
             <tbody>
-              {sessions.map((s) => (
-                <tr key={s._id}>
-                  <td>{s.ipAddress || "—"}</td>
-                  <td>{s.userAgent || "—"}</td>
-                  <td>{new Date(s.createdAt).toLocaleString()}</td>
-                </tr>
-              ))}
+              {sessionsLoading ? <tr><td colSpan="4">Loading active sessions...</td></tr>
+                : sessions.length ? sessions.map((s) => (
+                    <tr key={s._id}>
+                      <td>{formatSessionAgent(s.userAgent)}</td>
+                      <td>{s.ipAddress || "Unavailable"}</td>
+                      <td>{s.createdAt ? new Date(s.createdAt).toLocaleString() : "Unavailable"}</td>
+                      <td>{s.expiresAt ? new Date(s.expiresAt).toLocaleString() : "Unavailable"}</td>
+                    </tr>
+                  ))
+                  : <tr><td colSpan="4">No active sessions found.</td></tr>}
             </tbody>
           </table>
         </div>
       </div>
     </div>
   );
+}
+
+function formatSessionAgent(userAgent = "") {
+  if (!userAgent) return "Device details unavailable";
+  if (/okhttp/i.test(userAgent)) return `Android app (${userAgent.match(/okhttp\/[^\s)]+/i)?.[0] || "OkHttp"})`;
+  const browser = /Edg\//.test(userAgent) ? "Microsoft Edge"
+    : /Chrome\//.test(userAgent) ? "Google Chrome"
+      : /Firefox\//.test(userAgent) ? "Mozilla Firefox"
+        : /Safari\//.test(userAgent) ? "Safari" : "Browser";
+  const platform = /Windows NT/i.test(userAgent) ? "Windows"
+    : /Android/i.test(userAgent) ? "Android"
+      : /iPhone|iPad|iPod/i.test(userAgent) ? "iOS"
+        : /Mac OS X/i.test(userAgent) ? "macOS"
+          : /Linux/i.test(userAgent) ? "Linux" : "Device";
+  return `${browser} on ${platform}`;
 }
 
 export function SupportPage() {

@@ -21,11 +21,25 @@ async function updateProfile(userId, updates) {
   return sanitizeUser(user);
 }
 
-async function listSessions(userId) {
-  return Session.find({ userId, revokedAt: null, expiresAt: { $gt: new Date() } })
-    .select("familyId userAgent ipAddress createdAt expiresAt")
+async function listSessions(userId, currentSession = {}) {
+  const activeSessions = await Session.find({ userId, revokedAt: null, expiresAt: { $gt: new Date() } })
+    .select("familyId userAgent ipAddress createdAt updatedAt expiresAt")
     .sort({ createdAt: -1 })
     .lean();
+
+  // Fill missing legacy metadata from the actual authenticated request, without
+  // overwriting real values recorded when the session was created.
+  const current = activeSessions.find((session) => session.familyId === currentSession.familyId);
+  if (current) {
+    const update = {};
+    if (!current.ipAddress && currentSession.ipAddress) update.ipAddress = currentSession.ipAddress;
+    if (!current.userAgent && currentSession.userAgent) update.userAgent = currentSession.userAgent;
+    if (Object.keys(update).length) {
+      await Session.updateOne({ _id: current._id, revokedAt: null }, { $set: update });
+      Object.assign(current, update);
+    }
+  }
+  return activeSessions;
 }
 
 async function revokeAllSessions(userId) {

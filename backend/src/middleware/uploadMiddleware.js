@@ -23,10 +23,10 @@ const storage = multer.diskStorage({
 
 function fileFilter(_req, file, cb) {
   const extension = path.extname(file.originalname || "").toLowerCase();
-  if (appConfig.allowedUploadMimeTypes.includes(file.mimetype) && extension === ".txt") {
+  if (appConfig.allowedUploadMimeTypes.includes(file.mimetype) && [".txt", ".pdf", ".docx"].includes(extension)) {
     return cb(null, true);
   }
-  return cb(new AppError("Only TXT documents are supported for upload right now.", 400, "invalid_file_type"));
+  return cb(new AppError("Upload a TXT, PDF, or DOCX document.", 400, "invalid_file_type"));
 }
 
 const uploadDocument = multer({

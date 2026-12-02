@@ -53,8 +53,33 @@ async function getOrCreateWalletForUser(user) {
   return wallet;
 }
 
+async function expireWalletCredits(wallet) {
+  if (!wallet?.expiresAt || wallet.expiresAt > new Date() || wallet.availableCredits < 1 || wallet.reservedCredits > 0) return wallet;
+  const expiredCredits = wallet.availableCredits;
+  const updatedWallet = await Wallet.findOneAndUpdate(
+    { _id: wallet._id, expiresAt: { $lte: new Date() }, availableCredits: { $gte: expiredCredits }, reservedCredits: 0 },
+    { $set: { availableCredits: 0, expiresAt: null } },
+    { new: true }
+  );
+  if (!updatedWallet) return Wallet.findById(wallet._id);
+  await WalletTransaction.create({
+    transactionId: `TXN-${uuidv4().slice(0, 12).toUpperCase()}`,
+    walletId: updatedWallet._id,
+    type: "expiry",
+    creditsDelta: -expiredCredits,
+    balanceAfter: updatedWallet.availableCredits,
+    referenceType: "Wallet",
+    referenceId: String(updatedWallet._id),
+    idempotencyKey: `wallet-expiry:${updatedWallet._id}:${wallet.expiresAt.getTime()}`,
+    description: `Expired ${expiredCredits} unused credits after 24 hours`,
+  }).catch(async (error) => {
+    if (error.code !== 11000) throw error;
+  });
+  return updatedWallet;
+}
+
 async function getWalletSummary(user) {
-  const wallet = await getOrCreateWalletForUser(user);
+  const wallet = await expireWalletCredits(await getOrCreateWalletForUser(user));
   const recentTransactions = await WalletTransaction.find({ walletId: wallet._id })
     .sort({ createdAt: -1 })
     .limit(10)
@@ -63,7 +88,7 @@ async function getWalletSummary(user) {
 }
 
 async function listTransactions(user, { page = 1, limit = 20 } = {}) {
-  const wallet = await getOrCreateWalletForUser(user);
+  const wallet = await expireWalletCredits(await getOrCreateWalletForUser(user));
   const skip = (Math.max(1, Number(page)) - 1) * Math.min(100, Number(limit));
   const [items, total] = await Promise.all([
     WalletTransaction.find({ walletId: wallet._id })
@@ -90,7 +115,7 @@ async function reserveCredits({ user, operation, credits, idempotencyKey }) {
     return { ...existing.toObject(), duplicate: true };
   }
 
-  const wallet = await getOrCreateWalletForUser(user);
+  const wallet = await expireWalletCredits(await getOrCreateWalletForUser(user));
 
   if (wallet.status === "frozen") {
     throw new AppError("Wallet is currently frozen.", 403, "wallet_frozen");
@@ -290,7 +315,11 @@ async function creditWallet({ walletId, actorUserId, institutionId = null, type,
     throw new AppError("Credit reversals must use the dedicated debit operation.", 400, "invalid_credit_type");
   }
   const incFields = { availableCredits: amount };
-  if (type === "purchase") incFields.lifetimePurchasedCredits = amount;
+  const setFields = {};
+  if (type === "purchase") {
+    incFields.lifetimePurchasedCredits = amount;
+    setFields.expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  }
   if (type === "bonus") incFields.bonusCredits = amount;
 
   const session = transactionSession || await mongoose.startSession();
@@ -303,7 +332,9 @@ async function creditWallet({ walletId, actorUserId, institutionId = null, type,
     result = { wallet: await Wallet.findById(walletId).session(session), transaction: duplicate, duplicate: true };
     return;
   }
-  const updatedWallet = await Wallet.findByIdAndUpdate(walletId, { $inc: incFields }, { new: true, session });
+  const update = { $inc: incFields };
+  if (Object.keys(setFields).length) update.$set = setFields;
+  const updatedWallet = await Wallet.findByIdAndUpdate(walletId, update, { new: true, session });
   if (!updatedWallet) {
     throw new AppError("Wallet not found.", 404, "wallet_not_found");
   }
@@ -337,6 +368,7 @@ async function creditWallet({ walletId, actorUserId, institutionId = null, type,
 
 module.exports = {
   getOrCreateWalletForUser,
+  expireWalletCredits,
   getWalletSummary,
   listTransactions,
   reserveCredits,

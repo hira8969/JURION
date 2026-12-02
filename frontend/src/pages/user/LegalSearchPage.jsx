@@ -10,13 +10,68 @@ export function LegalSearchPage() {
     <div>
       <div className="page-header">
         <div>
-          <span className="eyebrow">INDIAN KANOON CONNECTOR</span>
+          <span className="eyebrow">INDIAN CASE LAW</span>
           <h1>Legal Case Law Search</h1>
-          <p>Search judgments by citation, case name, court, or constitutional provision.</p>
+          <p>Search judgments and court records by citation, case name, legal issue, or phrase.</p>
         </div>
       </div>
       <div className="panel">
         <SearchPanel suggestions={["Article 21", "Section 482 CrPC", "Basic structure doctrine", "Arbitration Act Section 11"]} />
+      </div>
+    </div>
+  );
+}
+
+export function CaseRecordPage() {
+  const { id } = useParams();
+  const [record, setRecord] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    setError("");
+    researchService.getCaseRecord(id)
+      .then(setRecord)
+      .catch((err) => setError(extractErrorMessage(err, "Unable to load this case record.")))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const caseData = record?.caseData || {};
+  const entityInfo = record?.entityInfo || {};
+  const petitioners = Array.isArray(caseData.petitioners) ? caseData.petitioners : [];
+  const respondents = Array.isArray(caseData.respondents) ? caseData.respondents : [];
+  const judges = Array.isArray(caseData.judges) ? caseData.judges : [];
+  const provisions = Array.isArray(caseData.provisions) ? caseData.provisions : [];
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <span className="eyebrow">COURT CASE RECORD</span>
+          <h1>{[petitioners.join(", "), respondents.join(", ")].filter(Boolean).join(" v. ") || id}</h1>
+          <p>{caseData.courtCode || "Indian court"} · CNR {id}</p>
+        </div>
+      </div>
+      <div className="panel">
+        {loading && <p>Loading case details...</p>}
+        {error && <div className="alert alert-error">{error}</div>}
+        {record && (
+          <div className="case-record-details">
+            <div><strong>Status</strong><span>{caseData.caseStatus || "Not available"}</span></div>
+            <div><strong>Case type</strong><span>{caseData.caseType || "Not available"}</span></div>
+            <div><strong>Filing date</strong><span>{caseData.filingDate || "Not available"}</span></div>
+            <div><strong>Decision date</strong><span>{caseData.decisionDate || "Not available"}</span></div>
+            <div><strong>Next hearing</strong><span>{entityInfo.nextDateOfHearing || "Not available"}</span></div>
+            {judges.length > 0 && <div><strong>Judges</strong><span>{judges.join(", ")}</span></div>}
+            {petitioners.length > 0 && <div><strong>Petitioners</strong><span>{petitioners.join(", ")}</span></div>}
+            {respondents.length > 0 && <div><strong>Respondents</strong><span>{respondents.join(", ")}</span></div>}
+            {provisions.length > 0 && (
+              <div><strong>Provisions</strong><span>{provisions.map((item) => `${item.act || "Act"} ${item.number || ""}`).join("; ")}</span></div>
+            )}
+            <p className="text-muted">Court records can change. Verify the current case status with the relevant court before relying on it.</p>
+          </div>
+        )}
       </div>
     </div>
   );

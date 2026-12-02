@@ -14,9 +14,9 @@ const PUBLIC_PAGES = {
   "legal-research": {
     eyebrow: "LEGAL RESEARCH",
     title: "Indian Case Law Search",
-    subtitle: "Search judgments by citation, case name, court, or legal issue through our server-side Indian Kanoon connector.",
+    subtitle: "Search judgments by citation, case name, court, or legal issue through JURION's secure legal research service.",
     cards: [
-      { title: "Direct Source Attribution", body: "Every result links back to its original Indian Kanoon document." },
+      { title: "Direct Source Attribution", body: "Results include case citations and links to source materials when available." },
       { title: "Fragments & Metadata", body: "Inspect matching query fragments and document metadata without losing context." },
       { title: "Saved Research", body: "Bookmark judgments into folders with personal notes and tags." },
     ],
@@ -117,7 +117,7 @@ const PUBLIC_PAGES = {
   faq: {
     eyebrow: "FREQUENTLY ASKED QUESTIONS",
     title: "Common Questions",
-    subtitle: "Clear answers on credits, Indian Kanoon integration, AI verification, and institutional billing.",
+    subtitle: "Clear answers on credits, legal research, AI verification, and institutional billing.",
     cards: [
       { title: "Do unused credits expire?", body: "Standard credit packs remain valid for 365 days from purchase." },
       { title: "Are failed operations charged?", body: "Never. Reserved credits are automatically released if an operation fails." },
@@ -137,7 +137,7 @@ const PUBLIC_PAGES = {
     title: "Platform Terms of Service",
     subtitle: "Governs the use of JURION web, institutional, and mobile services.",
     cards: [
-      { title: "Permitted Use", body: "Users must comply with Indian Kanoon licensing terms and refrain from automated scraping." },
+      { title: "Permitted Use", body: "Users must comply with applicable source licensing terms and avoid unauthorized automated collection." },
       { title: "Credit Billing", body: "Credits are non-transferable between unrelated personal accounts." },
     ],
   },

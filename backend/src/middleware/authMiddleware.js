@@ -1,6 +1,8 @@
 const jwt = require("jsonwebtoken");
 const environment = require("../config/environment");
 const User = require("../models/User");
+const Session = require("../models/Session");
+const { sha256 } = require("../utils/crypto");
 const { sendError } = require("../utils/apiResponse");
 
 async function authenticate(req, res, next) {
@@ -16,6 +18,12 @@ async function authenticate(req, res, next) {
     }
 
     const decoded = jwt.verify(token, environment.jwt.accessSecret);
+    const authSession = await Session.findOne({
+      userId: decoded.sub,
+      accessTokenHash: sha256(token),
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).select("familyId").lean();
     const user = await User.findById(decoded.sub).select("-passwordHash");
     if (!user || user.status === "deleted") {
       return sendError(res, {
@@ -33,6 +41,7 @@ async function authenticate(req, res, next) {
     }
 
     req.user = user;
+    req.authSessionFamilyId = authSession?.familyId || "";
     next();
   } catch (err) {
     return sendError(res, {

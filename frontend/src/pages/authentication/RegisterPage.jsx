@@ -70,7 +70,7 @@ export function RegisterPage() {
             <div className="auth-highlight-item">
               <span className="auth-highlight-num">§</span>
               <div>
-                <strong>Indian Kanoon &amp; RAG AI</strong>
+                <strong>Verified Legal Sources</strong>
                 <small>Search judgments, compare cases, and analyse documents.</small>
               </div>
             </div>

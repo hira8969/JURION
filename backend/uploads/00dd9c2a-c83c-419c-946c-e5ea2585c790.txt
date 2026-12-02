@@ -1,0 +1,10 @@
+WEVAXIO PEOPLESPHERE - PAYSLIP
+==============================
+Employee: Zain Ali
+Department: Engineering
+Month: November 2026
+Basic Salary: PKR 1,85,000
+Allowances:   PKR 25,000
+Deductions:   PKR 18,500
+Net Pay:      PKR 1,91,500
+Status:       PAID

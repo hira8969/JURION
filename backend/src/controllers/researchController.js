@@ -8,10 +8,30 @@ async function search(req, res, next) {
     if (!query || query.length > 500) {
       throw new AppError("A search query between 1 and 500 characters is required.", 400, "invalid_query");
     }
+    if (!Number.isInteger(page) || page < 0 || page > 99) {
+      throw new AppError("Page must be a number between 0 and 99.", 400, "invalid_page");
+    }
     const data = await researchService.performLegalSearch({
       user: req.user,
       query,
       page,
+      idempotencyKey: req.headers["x-idempotency-key"],
+    });
+    return sendSuccess(res, { data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function getEcourtsIndiaCase(req, res, next) {
+  try {
+    const cnr = String(req.params.cnr || "").trim();
+    if (!/^[A-Za-z0-9-]{5,40}$/.test(cnr)) {
+      throw new AppError("A valid case number (CNR) is required.", 400, "invalid_case_number");
+    }
+    const data = await researchService.fetchEcourtsIndiaCase({
+      user: req.user,
+      cnr,
       idempotencyKey: req.headers["x-idempotency-key"],
     });
     return sendSuccess(res, { data });
@@ -93,6 +113,16 @@ async function getHistoryItem(req, res, next) {
   }
 }
 
+async function deleteHistoryItem(req, res, next) {
+  try {
+    const deleted = await researchService.removeResearchHistory(req.user._id, req.params.id);
+    if (!deleted) throw new AppError("Research history entry not found.", 404, "history_not_found");
+    return sendSuccess(res, { message: "Research history entry deleted." });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function saveJudgment(req, res, next) {
   try {
     const saved = await researchService.saveJudgment(req.user, req.body);
@@ -122,12 +152,14 @@ async function deleteSavedJudgment(req, res, next) {
 
 module.exports = {
   search,
+  getEcourtsIndiaCase,
   getDocument,
   getOriginal,
   getFragments,
   getMetadata,
   getHistory,
   getHistoryItem,
+  deleteHistoryItem,
   saveJudgment,
   getSavedJudgments,
   deleteSavedJudgment,

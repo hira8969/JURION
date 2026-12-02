@@ -50,6 +50,7 @@ async function createSessionTokens(user, meta = {}) {
   await Session.create({
     userId: user._id,
     refreshTokenHash: sha256(refreshToken),
+    accessTokenHash: sha256(accessToken),
     familyId,
     userAgent: meta.userAgent || "",
     ipAddress: meta.ipAddress || "",
@@ -195,6 +196,7 @@ async function refreshAccessToken(refreshToken, meta = {}) {
     await Session.create({
       userId: user._id,
       refreshTokenHash: newHash,
+      accessTokenHash: sha256(newAccessToken),
       familyId: session.familyId,
       userAgent: meta.userAgent || session.userAgent,
       ipAddress: meta.ipAddress || session.ipAddress,

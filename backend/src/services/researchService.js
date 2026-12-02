@@ -1,7 +1,9 @@
 const ResearchHistory = require("../models/ResearchHistory");
 const SavedJudgment = require("../models/SavedJudgment");
 const AIConversation = require("../models/AIConversation");
+const CreditReservation = require("../models/CreditReservation");
 const { searchCaseLaw } = require("../integrations/indianKanoon/kanoonSearch");
+const { searchEcourtsIndia, getEcourtsIndiaCase } = require("../integrations/ecourtsIndia/ecourtsIndiaSearch");
 const {
   getDocument,
   getOriginalDocument,
@@ -12,8 +14,9 @@ const { runLegalAI } = require("../integrations/ai/aiService");
 const { getTariffForOperation } = require("./creditService");
 const { reserveCredits, settleReservation, releaseReservation } = require("./walletService");
 const { AppError } = require("../utils/apiResponse");
+const environment = require("../config/environment");
 
-async function executeWithCredits({ user, operation, idempotencyKey, fn }) {
+async function executeWithCredits({ user, operation, idempotencyKey, fn, deduplicate = false, signal }) {
   const tariff = await getTariffForOperation(operation);
   const creditsNeeded = tariff.credits || 0;
   let reservation = null;
@@ -25,29 +28,41 @@ async function executeWithCredits({ user, operation, idempotencyKey, fn }) {
       credits: creditsNeeded,
       idempotencyKey,
     });
+    if (deduplicate && reservation.duplicate) {
+      throw new AppError("This analysis request is already processing or has already completed. Refresh the session list before retrying.", 409, "idempotent_request_replayed");
+    }
   }
 
   try {
-    const result = await fn(creditsNeeded);
+    const executionResult = await fn(creditsNeeded);
+    const releaseCredits = Boolean(executionResult?.releaseCredits);
+    const result = { ...(executionResult || {}) };
+    delete result.releaseCredits;
+    if (signal?.aborted) throw new AppError("Analysis was cancelled before completion.", 499, "request_cancelled");
     if (reservation) {
-      await settleReservation(reservation.reservationId, creditsNeeded, user);
+      if (releaseCredits) await releaseReservation(reservation.reservationId, "analysis_not_completed", user);
+      else await settleReservation(reservation.reservationId, undefined, user);
     }
-    return { result, creditsCharged: creditsNeeded };
+    return { result, creditsCharged: releaseCredits ? 0 : creditsNeeded };
   } catch (err) {
-    if (reservation) {
+    if (reservation && !reservation.duplicate) {
       await releaseReservation(reservation.reservationId, err.code || "execution_failed", user);
     }
     throw err;
   }
 }
 
-async function performLegalSearch({ user, query, page = 0, idempotencyKey }) {
+async function performLegalSearch({ user, query, page = 0, source = environment.aiLegalSearchProvider, idempotencyKey }) {
+  const search = source === "ecourts_india" ? searchEcourtsIndia : searchCaseLaw;
+  if (source !== "ecourts_india" && source !== "indian_kanoon") {
+    throw new AppError("Choose a supported legal search source.", 400, "invalid_search_source");
+  }
   const { result, creditsCharged } = await executeWithCredits({
     user,
     operation: "legal_search",
     idempotencyKey,
     fn: () =>
-      searchCaseLaw({
+      search({
         query,
         page,
         userId: user._id,
@@ -61,17 +76,55 @@ async function performLegalSearch({ user, query, page = 0, idempotencyKey }) {
     type: "legal_search",
     query,
     filters: { page },
-    resultCount: result.docs?.length || 0,
+    resultCount: result.totalResults ?? result.found ?? result.docs?.length ?? 0,
     cachedData: {
       docs: result.docs || [],
-      totalResults: result.totalResults || 0,
+      totalResults: result.totalResults ?? result.found ?? 0,
       sandbox: Boolean(result.sandbox),
+      provider: result.provider || source,
     },
     creditsCharged,
     status: "completed",
   });
 
-  return { ...result, creditsCharged };
+  const publicResult = { ...result };
+  delete publicResult.provider;
+  delete publicResult.attribution;
+  if (Array.isArray(result.docs)) {
+    publicResult.docs = result.docs.map((doc) => {
+      const publicDoc = { ...doc };
+      delete publicDoc.provider;
+      return publicDoc;
+    });
+  }
+  return { ...publicResult, creditsCharged };
+}
+
+async function fetchEcourtsIndiaCase({ user, cnr, idempotencyKey }) {
+  const { result, creditsCharged } = await executeWithCredits({
+    user,
+    operation: "judgment_view",
+    idempotencyKey,
+    fn: () => getEcourtsIndiaCase({ cnr, userId: user._id, institutionId: user.institutionId }),
+  });
+  const caseData = result?.courtCaseData || result || {};
+  const entityInfo = result?.entityInfo || {};
+  const parties = [
+    ...(Array.isArray(caseData.petitioners) ? caseData.petitioners : []),
+    ...(Array.isArray(caseData.respondents) ? caseData.respondents : []),
+  ];
+  const headline = [caseData.caseStatus, caseData.caseType, caseData.courtCode].filter(Boolean).join(" - ");
+  await ResearchHistory.create({
+    userId: user._id,
+    institutionId: user.institutionId || null,
+    type: "judgment_view",
+    query: cnr,
+    documentId: cnr,
+    cachedData: { provider: "ecourts_india", cnr, caseData, entityInfo },
+    creditsCharged,
+    status: "completed",
+  });
+  return { cnr, caseData, entityInfo, parties, headline, creditsCharged };
 }
 
 async function fetchJudgment({ user, docId, idempotencyKey }) {
@@ -144,6 +197,8 @@ async function performAIResearch({
   documentTitle = "",
   conversationId = null,
   idempotencyKey,
+  signal,
+  onToken,
 }) {
   const operationMap = {
     ask: "ai_ask",
@@ -153,69 +208,108 @@ async function performAIResearch({
     citation_research: "citation_research",
   };
   const operation = operationMap[mode] || "ai_ask";
+  const aiRequestKey = String(idempotencyKey || "").trim();
+  if (!aiRequestKey) {
+    throw new AppError("A unique idempotency key is required for AI requests.", 400, "idempotency_key_required");
+  }
+  if (aiRequestKey) {
+    const previous = await ResearchHistory.findOne({ userId: user._id, type: operation, idempotencyKey: aiRequestKey }).lean();
+    if (previous?.cachedData?.response) return previous.cachedData.response;
+    if (previous) {
+      throw new AppError("This analysis request is already processing. Refresh the session list before retrying.", 409, "idempotent_request_replayed");
+    }
+    const activeReservation = await CreditReservation.findOne({ idempotencyKey: `ai:${operation}:${user._id}:${aiRequestKey}`, status: "reserved" }).lean();
+    if (activeReservation) {
+      throw new AppError("This analysis request is already processing. Refresh the session list before retrying.", 409, "idempotent_request_replayed");
+    }
+  }
+  let conversation = conversationId
+    ? await AIConversation.findOne({ _id: conversationId, userId: user._id })
+    : null;
+  if (conversationId && !conversation) {
+    throw new AppError("AI conversation not found.", 404, "conversation_not_found");
+  }
 
+  let conversationHistory = conversation?.messages || [];
+  let persistedConversationId = null;
   const { result, creditsCharged } = await executeWithCredits({
     user,
     operation,
-    idempotencyKey,
-    fn: (charged) =>
-      runLegalAI({
+    idempotencyKey: aiRequestKey ? `ai:${operation}:${user._id}:${aiRequestKey}` : idempotencyKey,
+    deduplicate: Boolean(aiRequestKey),
+    signal,
+    fn: async (charged) => {
+      const aiResult = await runLegalAI({
         user,
         mode,
         query,
         documentText,
         secondCaseText,
         documentTitle,
+        conversationHistory,
         creditsCharged: charged,
-      }),
+        signal,
+        onToken,
+      });
+      if (aiResult.releaseCredits) return aiResult;
+      if (signal?.aborted) throw new AppError("Analysis was cancelled before completion.", 499, "request_cancelled");
+
+      const persistedConversation = conversation || new AIConversation({
+        userId: user._id,
+        institutionId: user.institutionId || null,
+        title: query.slice(0, 80),
+        mode,
+        messages: [],
+      });
+      persistedConversation.messages.push({ role: "user", content: query });
+      persistedConversation.messages.push({
+        role: "assistant",
+        content: aiResult.answer,
+        citations: aiResult.citations,
+        uncertaintyNote: aiResult.uncertaintyNote,
+      });
+      persistedConversation.totalCreditsUsed += charged;
+      await persistedConversation.save();
+      conversation = persistedConversation;
+      conversationHistory = persistedConversation.messages.slice(0, -2);
+      persistedConversationId = persistedConversation._id;
+      return aiResult;
+    },
   });
 
-  let conversation;
-  if (conversationId) {
-    conversation = await AIConversation.findOne({ _id: conversationId, userId: user._id });
-  }
-  if (!conversation) {
-    conversation = new AIConversation({
+  const response = {
+    ...result,
+    conversationId: persistedConversationId || conversation?._id || null,
+    creditsCharged,
+  };
+  delete response.usage;
+  try {
+    await ResearchHistory.create({
       userId: user._id,
       institutionId: user.institutionId || null,
-      title: query.slice(0, 80),
-      mode,
-      messages: [],
+      type: operation,
+      query,
+      conversationId: persistedConversationId || conversation?._id || null,
+      ...(aiRequestKey ? { idempotencyKey: aiRequestKey } : {}),
+      summary: result.answer.slice(0, 300),
+      cachedData: {
+        answer: result.answer,
+        citations: result.citations || [],
+        uncertaintyNote: result.uncertaintyNote || "",
+        usage: result.usage || null,
+        ...(aiRequestKey ? { response } : {}),
+      },
+      creditsCharged,
+      status: "completed",
     });
+  } catch (error) {
+    if (error.code !== 11000 || !aiRequestKey) throw error;
+    const saved = await ResearchHistory.findOne({ userId: user._id, type: operation, idempotencyKey: aiRequestKey }).lean();
+    if (saved?.cachedData?.response) return saved.cachedData.response;
+    throw new AppError("This analysis request was already completed.", 409, "idempotent_request_replayed");
   }
 
-  conversation.messages.push({ role: "user", content: query });
-  conversation.messages.push({
-    role: "assistant",
-    content: result.answer,
-    citations: result.citations,
-    uncertaintyNote: result.uncertaintyNote,
-  });
-  conversation.totalCreditsUsed += creditsCharged;
-  await conversation.save();
-
-  await ResearchHistory.create({
-    userId: user._id,
-    institutionId: user.institutionId || null,
-    type: operation,
-    query,
-    conversationId: conversation._id,
-    summary: result.answer.slice(0, 300),
-    cachedData: {
-      answer: result.answer,
-      citations: result.citations || [],
-      uncertaintyNote: result.uncertaintyNote || "",
-      usage: result.usage || null,
-    },
-    creditsCharged,
-    status: "completed",
-  });
-
-  return {
-    conversationId: conversation._id,
-    creditsCharged,
-    ...result,
-  };
+  return response;
 }
 
 async function saveJudgment(user, payload) {
@@ -254,12 +348,30 @@ async function getResearchHistoryItem(userId, id) {
   if (!item) {
     throw new AppError("Research history entry not found.", 404, "history_not_found");
   }
+  if (item.cachedData && typeof item.cachedData === "object") {
+    delete item.cachedData.provider;
+    delete item.cachedData.attribution;
+    delete item.cachedData.usage;
+    if (item.cachedData.response) delete item.cachedData.response.usage;
+    if (Array.isArray(item.cachedData.docs)) {
+      item.cachedData.docs = item.cachedData.docs.map((doc) => {
+        const publicDoc = { ...doc };
+        delete publicDoc.provider;
+        return publicDoc;
+      });
+    }
+  }
   return item;
+}
+
+async function removeResearchHistory(userId, id) {
+  return ResearchHistory.findOneAndDelete({ _id: id, userId });
 }
 
 module.exports = {
   performLegalSearch,
   fetchJudgment,
+  fetchEcourtsIndiaCase,
   fetchOriginalJudgment,
   fetchJudgmentFragments,
   fetchJudgmentMetadata,
@@ -269,5 +381,6 @@ module.exports = {
   removeSavedJudgment,
   listResearchHistory,
   getResearchHistoryItem,
+  removeResearchHistory,
 };
 

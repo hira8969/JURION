@@ -33,7 +33,7 @@ export function SearchPanel({ suggestions = [] }) {
     setError("");
     setResults([]);
     try {
-      const payload = await researchService.search(trimmed, 0);
+      const payload = await researchService.search(trimmed);
       setResults(payload.docs || []);
       await refreshWallet();
       if (!payload.docs?.length) {
@@ -109,10 +109,12 @@ export function SearchPanel({ suggestions = [] }) {
               {doc.headline && <p>{doc.headline}</p>}
               {doc.tid && (
                 <div style={{ display: "flex", gap: "16px", marginTop: "4px" }}>
-                  <Link to={`/app/judgment/${doc.tid}`}>Open in JURION Viewer</Link>
-                  <a href={doc.sourceUrl} target="_blank" rel="noreferrer">
-                    Original source ↗
-                  </a>
+                  {doc.caseRecord
+                    ? <Link to={`/app/case/${encodeURIComponent(doc.tid)}`}>View case details</Link>
+                    : <Link to={`/app/judgment/${doc.tid}`}>Open in JURION Viewer</Link>}
+                  {!doc.caseRecord && doc.sourceUrl && (
+                    <a href={doc.sourceUrl} target="_blank" rel="noreferrer">Original source</a>
+                  )}
                 </div>
               )}
             </article>

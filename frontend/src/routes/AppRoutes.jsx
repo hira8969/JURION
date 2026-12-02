@@ -4,7 +4,7 @@ import { UserLayout } from "../layouts/UserLayout";
 import { InstitutionLayout } from "../layouts/InstitutionLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { ProtectedRoute } from "../components/common/ProtectedRoute";
-import { ADMIN_ROLES } from "../constants/roles";
+import { ADMIN_ROLES, ROLES } from "../constants/roles";
 
 import { HomePage } from "../pages/public/HomePage";
 import { PricingPage } from "../pages/public/PricingPage";
@@ -16,14 +16,17 @@ import { RegisterPage } from "../pages/authentication/RegisterPage";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "../pages/authentication/RecoveryPages";
 
 import { DashboardOverviewPage } from "../pages/user/DashboardOverviewPage";
-import { LegalSearchPage, JudgmentViewerPage } from "../pages/user/LegalSearchPage";
+import { LegalSearchPage, JudgmentViewerPage, CaseRecordPage } from "../pages/user/LegalSearchPage";
 import { JurionAiPage } from "../pages/user/JurionAiPage";
+import { AIWorkspacePage } from "../pages/user/AIWorkspacePage";
 import { DocumentAnalysisPage } from "../pages/user/DocumentAnalysisPage";
 import { CaseComparisonPage } from "../pages/user/CaseComparisonPage";
 import { SavedJudgmentsPage, ResearchHistoryPage } from "../pages/user/SavedAndHistoryPages";
 import { CreditWalletPage } from "../pages/user/CreditWalletPage";
 import { TransactionsPage } from "../pages/user/TransactionsPage";
 import { ProfileSettingsPage, SupportPage } from "../pages/user/ProfileAndSupportPages";
+import { ClientManagementPage } from "../pages/user/ClientManagementPage";
+import { AssignmentsPage } from "../pages/user/AssignmentsPage";
 
 import {
   InstitutionDashboardPage,
@@ -83,15 +86,18 @@ export function AppRoutes() {
         }
       >
         <Route index element={<DashboardOverviewPage />} />
+        <Route path="clients" element={<ProtectedRoute allowedRoles={[ROLES.ADVOCATE]}><ClientManagementPage /></ProtectedRoute>} />
+        <Route path="assignments" element={<ProtectedRoute allowedRoles={[ROLES.ADVOCATE, ROLES.LAW_STUDENT]}><AssignmentsPage /></ProtectedRoute>} />
         <Route path="search" element={<LegalSearchPage />} />
         <Route path="judgment/:id" element={<JudgmentViewerPage />} />
+        <Route path="case/:id" element={<CaseRecordPage />} />
         <Route path="ai" element={<JurionAiPage mode="ask" />} />
         <Route path="judgment-analysis" element={<JurionAiPage mode="judgment_analysis" />} />
         <Route path="document-analysis" element={<DocumentAnalysisPage />} />
         <Route path="case-comparison" element={<CaseComparisonPage />} />
         <Route path="citation-research" element={<JurionAiPage mode="citation_research" />} />
         <Route path="saved" element={<SavedJudgmentsPage />} />
-        <Route path="workspace" element={<JurionAiPage mode="workspace" />} />
+        <Route path="workspace" element={<AIWorkspacePage />} />
         <Route path="history" element={<ResearchHistoryPage />} />
         <Route path="wallet" element={<CreditWalletPage />} />
         <Route path="transactions" element={<TransactionsPage />} />

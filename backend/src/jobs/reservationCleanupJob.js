@@ -1,5 +1,7 @@
 const CreditReservation = require("../models/CreditReservation");
+const Wallet = require("../models/Wallet");
 const { releaseReservation } = require("../services/walletService");
+const { expireWalletCredits } = require("../services/walletService");
 const logger = require("../utils/logger");
 
 async function releaseExpiredReservations() {
@@ -24,10 +26,22 @@ async function releaseExpiredReservations() {
   return releasedCount;
 }
 
+async function expireWalletBalances() {
+  const expired = await Wallet.find({ expiresAt: { $lte: new Date() }, availableCredits: { $gt: 0 }, reservedCredits: 0 }).limit(100);
+  for (const wallet of expired) {
+    try {
+      await expireWalletCredits(wallet);
+    } catch (err) {
+      logger.warn("wallet_credit_expiry_failed", { walletId: String(wallet._id), error: err.message });
+    }
+  }
+  return expired.length;
+}
+
 function startReservationCleanupJob(intervalMs = 5 * 60 * 1000) {
   const timer = setInterval(() => {
-    releaseExpiredReservations().catch((err) => {
-      logger.warn("reservation_cleanup_job_error", { error: err.message });
+    Promise.all([releaseExpiredReservations(), expireWalletBalances()]).catch((err) => {
+      logger.warn("credit_cleanup_job_error", { error: err.message });
     });
   }, intervalMs);
   if (timer.unref) timer.unref();
@@ -38,5 +52,5 @@ function stopReservationCleanupJob(timer) {
   if (timer) clearInterval(timer);
 }
 
-module.exports = { releaseExpiredReservations, startReservationCleanupJob, stopReservationCleanupJob };
+module.exports = { releaseExpiredReservations, expireWalletBalances, startReservationCleanupJob, stopReservationCleanupJob };
 

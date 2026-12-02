@@ -185,7 +185,14 @@ body {
 /* App Shell Drawer Breakpoint (<= 960px) */
 @media (max-width: 960px) {
   .app-shell {
+    height: 100vh;
+    min-height: 0;
     grid-template-columns: 1fr;
+  }
+
+  .app-main {
+    height: 100vh;
+    min-height: 0;
   }
 
   .sidebar-toggle-btn,
@@ -392,6 +399,12 @@ body {
 @media (max-width: 440px) {
   .package-grid,
   .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .case-record-details {
     grid-template-columns: 1fr;
   }
 }

@@ -17,7 +17,10 @@ export function CaseComparisonPage() {
     setBusy(true);
     setError("");
     try {
-      const data = await aiService.compareCases({ caseOneText, caseTwoText, query });
+      const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `case-comparison-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const data = await aiService.compareCases({ caseOneText, caseTwoText, query }, { idempotencyKey });
       setResult(data);
       await refreshWallet();
     } catch (err) {

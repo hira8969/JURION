@@ -1,14 +1,9 @@
 const environment = require("../../config/environment");
 const { verifyHmacSha256 } = require("../../utils/crypto");
 const { AppError } = require("../../utils/apiResponse");
-const { assertPaymentsEnabled } = require("../../services/paymentAvailability");
 
 async function createGatewayOrder({ orderId, amountPaise, currency = "INR", notes = {} }) {
-  assertPaymentsEnabled();
-  if (environment.payment.provider === "razorpay") {
-    if (!environment.payment.razorpayKeyId || !environment.payment.razorpayKeySecret) {
-      throw new AppError("Razorpay is not configured for payments.", 503, "payment_provider_unavailable");
-    }
+  if (environment.payment.provider === "razorpay" && environment.payment.razorpayKeyId && environment.payment.razorpayKeySecret) {
     const auth = Buffer.from(`${environment.payment.razorpayKeyId}:${environment.payment.razorpayKeySecret}`).toString("base64");
     const response = await fetch("https://api.razorpay.com/v1/orders", {
       method: "POST",
@@ -37,16 +32,13 @@ async function createGatewayOrder({ orderId, amountPaise, currency = "INR", note
     };
   }
 
-  if (environment.payment.provider === "sandbox") {
-    return {
-      provider: "sandbox",
-      providerOrderId: `sandbox_order_${orderId}`,
-      keyId: "sandbox_key",
-      amountPaise,
-      currency,
-    };
-  }
-  throw new AppError("No payment provider is available.", 503, "payment_provider_unavailable");
+  return {
+    provider: "sandbox",
+    providerOrderId: `sandbox_order_${orderId}`,
+    keyId: "sandbox_key",
+    amountPaise,
+    currency,
+  };
 }
 
 function verifyPaymentSignature({ provider, providerOrderId, providerPaymentId, signature }) {

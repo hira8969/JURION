@@ -6,82 +6,141 @@ function estimateTokens(text) {
   return Math.max(1, Math.ceil(String(text || "").length / 4));
 }
 
-async function generateWithOpenAI({ systemPrompt, userPrompt, model }) {
-  const apiKey = environment.ai.openaiApiKey || environment.ai.apiKey;
-  const openaiModel = model && !model.startsWith("gemini-") ? model : "gpt-4o-mini";
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: openaiModel,
-      temperature: aiConfig.temperature,
-      max_tokens: aiConfig.maxTokens,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
-    signal: AbortSignal.timeout(aiConfig.timeoutMs),
-  });
-
-  if (!response.ok) {
-    const status = response.status;
-    await response.body?.cancel();
-    throw new AppError("AI provider failed to generate a response.", status === 429 ? 503 : 502, status === 429 ? "ai_provider_rate_limited" : "ai_provider_error");
+async function consumeEventStream(response, onToken, provider, model) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  let content = "";
+  let inputTokens = 0;
+  let outputTokens = 0;
+  async function handleLine(line) {
+    if (!line.startsWith("data:")) return;
+    const payload = line.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
+    let event;
+    try { event = JSON.parse(payload); } catch { return; }
+    const delta = provider === "openai"
+      ? (event.type === "response.output_text.delta" ? event.delta : "")
+      : (event.candidates?.[0]?.content?.parts || []).map((part) => part.text || "").join("");
+    if (delta) {
+      content += delta;
+      await onToken(delta);
+    }
+    inputTokens = event.usage?.input_tokens || event.usageMetadata?.promptTokenCount || inputTokens;
+    outputTokens = event.usage?.output_tokens || event.usageMetadata?.candidatesTokenCount || outputTokens;
   }
+  while (true) {
+    const { value, done } = await reader.read();
+    pending += decoder.decode(value || new Uint8Array(), { stream: !done });
+    const lines = pending.split(/\r?\n/);
+    pending = lines.pop() || "";
+    for (const line of lines) await handleLine(line);
+    if (done) break;
+  }
+  if (pending) await handleLine(pending);
+  if (!content.trim()) throw new AppError("AI provider returned an empty response.", 502, "ai_empty_response");
+  return {
+    content,
+    inputTokens: inputTokens || estimateTokens(content),
+    outputTokens: outputTokens || estimateTokens(content),
+    provider,
+    model,
+  };
+}
+
+async function generateWithOpenAI({ systemPrompt, userPrompt, model, signal, onToken }) {
+  const apiKey = environment.ai.openaiApiKey || environment.ai.apiKey;
+  const openaiModel = model && !model.startsWith("gemini-") ? model : environment.ai.openaiModel;
+  let response;
+  let requestSignal;
+  try {
+    requestSignal = signal ? AbortSignal.any([AbortSignal.timeout(aiConfig.timeoutMs), signal]) : AbortSignal.timeout(aiConfig.timeoutMs);
+    response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: openaiModel,
+        instructions: systemPrompt,
+        input: userPrompt,
+        max_output_tokens: aiConfig.maxTokens,
+        ...(onToken ? { stream: true } : {}),
+      }),
+      signal: requestSignal,
+    });
+    if (signal?.aborted) throw new AppError("Response generation was cancelled.", 499, "request_cancelled");
+  } catch (error) {
+    if (signal?.aborted) throw new AppError("Response generation was cancelled.", 499, "request_cancelled");
+    if (error instanceof AppError) throw error;
+    throw new AppError("Could not reach OpenAI. Check server internet access and retry.", 503, "ai_provider_unavailable");
+  }
+
+  if (!response.ok) throw await mapProviderError("OpenAI", response);
+
+  if (onToken) return consumeEventStream(response, onToken, "openai", openaiModel);
 
   const data = await response.json();
-  const content = data?.choices?.[0]?.message?.content || "";
+  const content = data?.output_text || (data?.output || [])
+    .flatMap((item) => item.content || [])
+    .filter((part) => part.type === "output_text")
+    .map((part) => part.text || "")
+    .join("");
   if (!content.trim()) throw new AppError("AI provider returned an empty response.", 502, "ai_empty_response");
-  const inputTokens = data?.usage?.prompt_tokens || estimateTokens(systemPrompt + userPrompt);
-  const outputTokens = data?.usage?.completion_tokens || estimateTokens(content);
+  const inputTokens = data?.usage?.input_tokens || estimateTokens(systemPrompt + userPrompt);
+  const outputTokens = data?.usage?.output_tokens || estimateTokens(content);
 
-  return { content, inputTokens, outputTokens, provider: "openai", model: openaiModel };
+  return { content, inputTokens, outputTokens, provider: "openai", model: data?.model || openaiModel };
 }
 
-async function callGeminiModel(geminiModel, { systemPrompt, userPrompt }) {
+async function callGeminiModel(geminiModel, { systemPrompt, userPrompt, signal, onToken }) {
   const apiKey = environment.ai.geminiApiKey || environment.ai.apiKey;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  return fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemPrompt }],
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: userPrompt }],
+  try {
+    const method = onToken ? "streamGenerateContent?alt=sse" : "generateContent";
+    return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: aiConfig.temperature,
+          maxOutputTokens: aiConfig.maxTokens,
         },
-      ],
-      generationConfig: {
-        temperature: aiConfig.temperature,
-        maxOutputTokens: aiConfig.maxTokens,
-      },
-    }),
-    signal: AbortSignal.timeout(aiConfig.timeoutMs),
-  });
+      }),
+      signal: signal ? AbortSignal.any([AbortSignal.timeout(aiConfig.timeoutMs), signal]) : AbortSignal.timeout(aiConfig.timeoutMs),
+    });
+  } catch (error) {
+    if (signal?.aborted) throw new AppError("Response generation was cancelled.", 499, "request_cancelled");
+    if (error instanceof AppError) throw error;
+    throw new AppError("Could not reach Google Gemini. Check server internet access and retry.", 503, "ai_provider_unavailable");
+  }
 }
 
-async function generateWithGemini({ systemPrompt, userPrompt, model }) {
-  const primaryModel = model && !model.startsWith("gpt-") ? model : "gemini-3-flash-preview";
-  let activeModel = primaryModel;
-  let response = await callGeminiModel(activeModel, { systemPrompt, userPrompt });
-
-  if (!response.ok && (response.status === 503 || response.status === 429 || response.status === 404)) {
-    const fallbackModel = activeModel === "gemini-3-flash-preview" ? "gemini-flash-latest" : "gemini-3-flash-preview";
-    activeModel = fallbackModel;
-    response = await callGeminiModel(activeModel, { systemPrompt, userPrompt });
+async function mapProviderError(provider, response) {
+  const status = response.status;
+  await response.body?.cancel().catch(() => {});
+  if (status === 401 || status === 403) {
+    return new AppError(`${provider} rejected the API key or model access. Check the provider key and project permissions.`, 503, "ai_provider_auth_error", { provider, providerStatus: status });
   }
-
-  if (!response.ok) {
-    throw new AppError("AI provider failed to generate a response.", 502, "ai_provider_error");
+  if (status === 429) {
+    return new AppError(`${provider} quota or rate limit was reached. Check the provider usage and billing settings.`, 503, "ai_provider_rate_limited", { provider, providerStatus: status });
   }
+  if (status === 400 || status === 404) {
+    return new AppError(`${provider} rejected the model or request configuration. Check the configured model name and API access.`, 502, "ai_provider_configuration_error", { provider, providerStatus: status });
+  }
+  return new AppError(`${provider} could not generate a response. Please retry shortly.`, 502, "ai_provider_error", { provider, providerStatus: status });
+}
+
+async function generateWithGemini({ systemPrompt, userPrompt, model, signal, onToken }) {
+  const primaryModel = model && model.startsWith("gemini-") ? model : environment.ai.geminiModel;
+  const activeModel = primaryModel;
+  const response = await callGeminiModel(activeModel, { systemPrompt, userPrompt, signal, onToken });
+
+  if (!response.ok) throw await mapProviderError("Google Gemini", response);
+
+  if (onToken) return consumeEventStream(response, onToken, "gemini", activeModel);
 
   const data = await response.json();
   const parts = data?.candidates?.[0]?.content?.parts || [];
@@ -95,18 +154,31 @@ async function generateWithGemini({ systemPrompt, userPrompt, model }) {
   return { content, inputTokens, outputTokens, provider: "gemini", model: activeModel };
 }
 
-async function generateCompletion({ systemPrompt, userPrompt, sources = [] }) {
-  const provider = environment.ai.provider;
+function selectProvider(mode) {
+  if (environment.ai.provider !== "auto") return environment.ai.provider;
+  const hasOpenAI = Boolean(environment.ai.openaiApiKey);
+  const hasGemini = Boolean(environment.ai.geminiApiKey);
+  if (hasOpenAI && hasGemini) {
+    return ["document_analysis", "case_comparison", "judgment_analysis"].includes(mode) ? "gemini" : "openai";
+  }
+  if (hasGemini) return "gemini";
+  if (hasOpenAI) return "openai";
+  return "sandbox";
+}
+
+async function generateCompletion({ systemPrompt, userPrompt, sources = [], signal, mode, onToken }) {
+  const provider = selectProvider(mode);
 
   if (provider === "openai") {
     if (!environment.ai.openaiApiKey && !environment.ai.apiKey) {
-      throw new AppError("OpenAI is selected but OPENAI_API_KEY / AI_API_KEY is not configured.", 503, "ai_not_configured");
+      throw new AppError("OpenAI is selected but OPENAI_API_KEY is not configured. Set AI_PROVIDER=openai to use the legacy AI_API_KEY name.", 503, "ai_not_configured");
     }
     try {
-      return await generateWithOpenAI({ systemPrompt, userPrompt, model: aiConfig.model });
+      return await generateWithOpenAI({ systemPrompt, userPrompt, model: environment.ai.openaiModel, signal, onToken });
     } catch (err) {
-      if (environment.ai.geminiApiKey) {
-        return generateWithGemini({ systemPrompt, userPrompt, model: aiConfig.model });
+      if (signal?.aborted || err.code === "request_cancelled") throw err;
+      if (environment.ai.geminiApiKey && ["ai_provider_unavailable", "ai_provider_rate_limited", "ai_provider_error"].includes(err.code)) {
+        return generateWithGemini({ systemPrompt, userPrompt, model: environment.ai.geminiModel, signal, onToken });
       }
       throw err;
     }
@@ -114,20 +186,21 @@ async function generateCompletion({ systemPrompt, userPrompt, sources = [] }) {
 
   if (provider === "gemini") {
     if (!environment.ai.geminiApiKey && !environment.ai.apiKey) {
-      throw new AppError("Gemini is selected but AI_API_KEY is not configured.", 503, "ai_not_configured");
+      throw new AppError("Gemini is selected but GEMINI_API_KEY is not configured. Set AI_PROVIDER=gemini to use the legacy AI_API_KEY name.", 503, "ai_not_configured");
     }
     try {
-      return await generateWithGemini({ systemPrompt, userPrompt, model: aiConfig.model });
+      return await generateWithGemini({ systemPrompt, userPrompt, model: environment.ai.geminiModel, signal, onToken });
     } catch (err) {
-      if (environment.ai.openaiApiKey) {
-        return generateWithOpenAI({ systemPrompt, userPrompt, model: aiConfig.model });
+      if (signal?.aborted || err.code === "request_cancelled") throw err;
+      if (environment.ai.openaiApiKey && ["ai_provider_unavailable", "ai_provider_rate_limited", "ai_provider_error"].includes(err.code)) {
+        return generateWithOpenAI({ systemPrompt, userPrompt, model: environment.ai.openaiModel, signal, onToken });
       }
       throw err;
     }
   }
 
   if (provider !== "sandbox") {
-    throw new AppError(`AI provider '${provider}' is not implemented. Select 'openai' or 'sandbox'.`, 503, "ai_provider_unavailable");
+    throw new AppError(`AI provider '${provider}' is not implemented. Select 'openai', 'gemini', or 'sandbox'.`, 503, "ai_provider_unavailable");
   }
 
   // Honest Sandbox / Unconfigured AI Provider response — never fabricates legal citations
@@ -139,12 +212,20 @@ async function generateCompletion({ systemPrompt, userPrompt, sources = [] }) {
 
   const content = [
     "### JURION AI (Sandbox Mode)",
-    "Live LLM generation is currently in sandbox mode because `AI_PROVIDER` / `AI_API_KEY` is not configured.",
+    "Live LLM generation is currently in sandbox mode because an AI provider has not been configured.",
     "",
     sourceSummary,
     "",
-    "**Verification Notice:** No case citations, statutory provisions, or legal conclusions have been fabricated. Configure `AI_PROVIDER=openai` and `AI_API_KEY` in `backend/.env` for live AI synthesis.",
+    "**Verification Notice:** No case citations, statutory provisions, or legal conclusions have been fabricated. Configure `AI_PROVIDER` and the matching provider API key in the backend environment for live AI synthesis.",
   ].join("\n");
+
+  if (onToken) {
+    const words = content.match(/\S+\s*/g) || [content];
+    for (const word of words) {
+      if (signal?.aborted) throw new AppError("Response generation was cancelled.", 499, "request_cancelled");
+      await onToken(word);
+    }
+  }
 
   return {
     content,

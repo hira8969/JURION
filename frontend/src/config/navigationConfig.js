@@ -1,3 +1,5 @@
+import { ROLES } from "../constants/roles";
+
 export const publicNavLinks = [
   { label: "Legal Research", to: "/legal-research" },
   { label: "JURION AI", to: "/jurion-ai" },
@@ -8,14 +10,13 @@ export const publicNavLinks = [
 
 export const userNavLinks = [
   { label: "Overview", to: "/app", icon: "document" },
-  { label: "Legal Search", to: "/app/search", icon: "search" },
-  { label: "JURION AI", to: "/app/ai", icon: "spark" },
-  { label: "Judgment Analysis", to: "/app/judgment-analysis", icon: "book" },
+  { label: "Clients & Matters", to: "/app/clients", icon: "building", roles: [ROLES.ADVOCATE] },
+  { label: "Assignments", to: "/app/assignments", icon: "document", roles: [ROLES.ADVOCATE, ROLES.LAW_STUDENT] },
+  { label: "AI Workspace", to: "/app/workspace", icon: "spark" },
   { label: "Document Analysis", to: "/app/document-analysis", icon: "document" },
   { label: "Case Comparison", to: "/app/case-comparison", icon: "scales" },
   { label: "Citation Research", to: "/app/citation-research", icon: "link" },
   { label: "Saved Judgments", to: "/app/saved", icon: "book" },
-  { label: "Research Workspace", to: "/app/workspace", icon: "document" },
   { label: "History", to: "/app/history", icon: "document" },
   { label: "Credit Wallet", to: "/app/wallet", icon: "document" },
   { label: "Transactions", to: "/app/transactions", icon: "document" },

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { aiService } from "../../services/aiService";
 import { extractErrorMessage } from "../../services/apiClient";
 import { useWallet } from "../../context/WalletContext";
@@ -22,24 +22,41 @@ export function JurionAiPage({ mode = "ask" }) {
   const [response, setResponse] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const submissionRef = useRef(false);
+  const requestControllerRef = useRef(null);
 
   useEffect(() => {
     aiService.getConversations().then(setConversations).catch(() => {});
+    return () => requestControllerRef.current?.abort();
   }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!query.trim()) return;
+    if (!query.trim() || submissionRef.current) return;
+    submissionRef.current = true;
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
     setBusy(true);
     setError("");
     try {
-      const result = await aiService.ask({ mode: activeMode, query, documentText });
+      const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `judgment-analysis-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const requestOptions = mode === "judgment_analysis"
+        ? { signal: controller.signal, timeout: 40000, headers: { "X-Idempotency-Key": idempotencyKey } }
+        : { signal: controller.signal };
+      const result = await aiService.ask({ mode: activeMode, query, documentText }, requestOptions);
       setResponse(result);
       await refreshWallet();
       aiService.getConversations().then(setConversations).catch(() => {});
     } catch (err) {
-      setError(extractErrorMessage(err));
+      setError(controller.signal.aborted
+        ? "Analysis cancelled. The backend will release its credit reservation."
+        : extractErrorMessage(err));
+      await refreshWallet();
     } finally {
+      submissionRef.current = false;
+      requestControllerRef.current = null;
       setBusy(false);
     }
   }
@@ -68,7 +85,7 @@ export function JurionAiPage({ mode = "ask" }) {
     <div>
       <div className="page-header">
         <div>
-          <span className="eyebrow">RAG-POWERED LEGAL INTELLIGENCE</span>
+          <span className="eyebrow">LEGAL INTELLIGENCE</span>
           <h1>{meta.title}</h1>
           <p>{meta.subtitle}</p>
         </div>
@@ -99,9 +116,16 @@ export function JurionAiPage({ mode = "ask" }) {
               onChange={(e) => setDocumentText(e.target.value)}
             />
           </div>
-          <button type="submit" className="button button-primary" disabled={busy}>
-            {busy ? "Analysing..." : "Run JURION AI"}
-          </button>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <button type="submit" className="button button-primary" disabled={busy}>
+              {busy ? "Analysing..." : "Run JURION AI"}
+            </button>
+            {busy && (
+              <button type="button" className="button button-outline" onClick={() => requestControllerRef.current?.abort()}>
+                Cancel analysis
+              </button>
+            )}
+          </div>
         </form>
       </div>
 
@@ -149,7 +173,7 @@ export function JurionAiPage({ mode = "ask" }) {
                         className="button button-outline button-small"
                         onClick={() => handleOpenSession(c._id)}
                       >
-                        View (0 Credits)
+                        View
                       </button>
                     </td>
                   </tr>

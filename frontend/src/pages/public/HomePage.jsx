@@ -7,7 +7,7 @@ import { publicService } from "../../services/publicService";
 import { Icon } from "../../components/common/Icon";
 
 const features = [
-  { number: "01", title: "Indian case law", description: "Search judgments and follow every result back to its original source.", icon: "scales" },
+  { number: "01", title: "Indian case law", description: "Search judgments and court records from one legal research workspace.", icon: "scales" },
   { number: "02", title: "AI legal research", description: "Explore a source-grounded research assistant built for legal work.", icon: "spark" },
   { number: "03", title: "Judgment analysis", description: "Get to the issues, reasoning and relevant passages more efficiently.", icon: "book" },
   { number: "04", title: "Document intelligence", description: "Bring your own documents into a private, structured research workflow.", icon: "document" },
@@ -17,14 +17,14 @@ const features = [
 
 export function HomePage() {
   const [packages, setPackages] = useState(defaultPackages);
-  const [kanoonLive, setKanoonLive] = useState(false);
+  const [legalSearchLive, setLegalSearchLive] = useState(false);
 
   useEffect(() => {
     publicService.getPricing().then((data) => {
       if (data?.packages?.length) setPackages(data.packages);
     }).catch(() => {});
     publicService.getHealth().then((data) => {
-      setKanoonLive(Boolean(data?.integrations?.indianKanoonConfigured));
+      setLegalSearchLive(Boolean(data?.integrations?.legalSearchAvailable));
     }).catch(() => {});
   }, []);
 
@@ -54,7 +54,7 @@ export function HomePage() {
             </div>
             <div className="hero-note">
               <span className="note-check">✓</span>
-              Pay-as-you-go credits · Source-grounded AI · Institutional portals
+              Pay-as-you-go credits · Legal research tools · Institutional portals
             </div>
           </div>
           <figure className="hero-visual">
@@ -82,10 +82,10 @@ export function HomePage() {
             <SearchPanel suggestions={["Article 21", "Constitutional validity", "Bail"]} />
             <div className="search-box-foot">
               <span>
-                <span className={`status-dot${kanoonLive ? "" : " status-dot-offline"}`} />
-                {kanoonLive
-                  ? "Indian Kanoon API connector active."
-                  : "Indian Kanoon connector in sandbox mode until credentials are configured."}
+                <span className={`status-dot${legalSearchLive ? "" : " status-dot-offline"}`} />
+                {legalSearchLive
+                  ? "A live case-law search source is configured."
+                  : "Live case-law search is temporarily unavailable."}
               </span>
               <span>Results link to their original source when available.</span>
             </div>
@@ -235,7 +235,7 @@ export function HomePage() {
           </details>
           <details>
             <summary>Where do legal search results come from?<span>+</span></summary>
-            <p>JURION integrates with the official Indian Kanoon API with full source attribution and original document links.</p>
+            <p>JURION connects legal search to its configured case-law service, with citations and source links when available.</p>
           </details>
           <details>
             <summary>Can I rely on AI-generated legal answers?<span>+</span></summary>

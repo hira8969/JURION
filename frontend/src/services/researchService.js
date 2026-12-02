@@ -5,6 +5,10 @@ export const researchService = {
     const { data } = await apiClient.post("/research/search", { query, page });
     return data.data;
   },
+  async getCaseRecord(cnr) {
+    const { data } = await apiClient.get(`/research/cases/${encodeURIComponent(cnr)}`);
+    return data.data;
+  },
   async getDocument(id) {
     const { data } = await apiClient.get(`/research/documents/${encodeURIComponent(id)}`);
     return data.data;
@@ -16,6 +20,10 @@ export const researchService = {
   async getHistoryItem(id) {
     const { data } = await apiClient.get(`/research/history/${encodeURIComponent(id)}`);
     return data.data.item;
+  },
+  async deleteHistoryItem(id) {
+    const { data } = await apiClient.delete(`/research/history/${encodeURIComponent(id)}`);
+    return data;
   },
   async getSavedJudgments() {
     const { data } = await apiClient.get("/research/saved");

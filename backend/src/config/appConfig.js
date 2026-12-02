@@ -4,7 +4,11 @@ const appConfig = {
   vision: "ONE PLATFORM. EVERY LEGAL INSIGHT.",
   supportEmail: "support@jurion.in",
   uploadDir: "uploads",
-  allowedUploadMimeTypes: ["text/plain"],
+  allowedUploadMimeTypes: [
+    "text/plain",
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ],
   notifications: {
     emailEnabled: false,
     inAppEnabled: true,

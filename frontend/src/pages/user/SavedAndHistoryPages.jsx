@@ -61,6 +61,8 @@ export function ResearchHistoryPage() {
   const [history, setHistory] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
   const [loadingItem, setLoadingItem] = useState(false);
+  const [deletingItemId, setDeletingItemId] = useState(null);
+  const [historyError, setHistoryError] = useState("");
 
   useEffect(() => {
     researchService.getHistory().then(setHistory).catch(() => {});
@@ -75,6 +77,20 @@ export function ResearchHistoryPage() {
       // Ignore transient errors
     } finally {
       setLoadingItem(false);
+    }
+  }
+
+  async function handleDeleteHistory(id) {
+    setDeletingItemId(id);
+    setHistoryError("");
+    try {
+      await researchService.deleteHistoryItem(id);
+      setHistory((items) => items.filter((item) => item._id !== id));
+      setSelectedItem((item) => (item?._id === id ? null : item));
+    } catch (error) {
+      setHistoryError(error?.response?.data?.error?.message || "Unable to delete this history entry. Please try again.");
+    } finally {
+      setDeletingItemId(null);
     }
   }
 
@@ -157,7 +173,8 @@ export function ResearchHistoryPage() {
       )}
 
       <div className="panel">
-        <div className="data-table-wrap">
+        {historyError && <div className="alert alert-error" role="alert">{historyError}</div>}
+        {history.length === 0 ? <p className="text-muted">No research history entries found.</p> : <div className="data-table-wrap">
           <table className="data-table">
             <thead>
               <tr><th>Operation</th><th>Query</th><th>Credits</th><th>Status</th><th>Date</th><th>Action</th></tr>
@@ -171,20 +188,30 @@ export function ResearchHistoryPage() {
                   <td>{h.status}</td>
                   <td>{new Date(h.createdAt).toLocaleString()}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="button button-outline button-small"
-                      disabled={loadingItem}
-                      onClick={() => handleViewHistory(h._id)}
-                    >
-                      View (0 Credits)
-                    </button>
+                    <div className="history-actions">
+                      <button
+                        type="button"
+                        className="button button-outline button-small history-view-button"
+                        disabled={loadingItem}
+                        onClick={() => handleViewHistory(h._id)}
+                      >
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-outline button-small history-delete-button"
+                        disabled={deletingItemId === h._id}
+                        onClick={() => handleDeleteHistory(h._id)}
+                      >
+                        {deletingItemId === h._id ? "Deleting…" : "Delete"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
       </div>
     </div>
   );

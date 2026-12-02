@@ -15,6 +15,7 @@ const researchHistorySchema = new mongoose.Schema(
     resultCount: { type: Number, default: 0 },
     documentId: { type: String, default: "" },
     conversationId: { type: mongoose.Schema.Types.ObjectId, ref: "AIConversation", default: null },
+    idempotencyKey: { type: String, default: null },
     summary: { type: String, default: "" },
     cachedData: { type: mongoose.Schema.Types.Mixed, default: null },
     creditsCharged: { type: Number, default: 0 },
@@ -24,6 +25,10 @@ const researchHistorySchema = new mongoose.Schema(
 );
 
 researchHistorySchema.index({ userId: 1, createdAt: -1 });
+researchHistorySchema.index(
+  { userId: 1, type: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }
+);
 
 module.exports = mongoose.model("ResearchHistory", researchHistorySchema);
 
