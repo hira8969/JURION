@@ -1,6 +1,6 @@
 const creditService = require("../services/creditService");
 const DemoEnquiry = require("../models/DemoEnquiry");
-const { isConnectorConfigured: isEcourtsIndiaConfigured } = require("../integrations/ecourtsIndia/ecourtsIndiaClient");
+const { isConnectorConfigured: isIndianKanoonConfigured } = require("../integrations/indianKanoon/kanoonClient");
 const { sendSuccess } = require("../utils/apiResponse");
 const mongoose = require("mongoose");
 const { getRedisClient } = require("../utils/redisClient");
@@ -14,7 +14,7 @@ function health(req, res) {
       status: "ok",
       databaseMode: isUsingMemoryDatabase() ? "ephemeral_memory" : "persistent",
       integrations: {
-        legalSearchAvailable: isEcourtsIndiaConfigured(),
+        legalSearchAvailable: isIndianKanoonConfigured(),
       },
     },
   });

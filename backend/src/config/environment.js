@@ -120,7 +120,7 @@ const environment = {
     token: ecourtsIndiaToken,
     baseUrl: "https://webapi.ecourtsindia.com",
   },
-  aiLegalSearchProvider: "ecourts_india",
+  aiLegalSearchProvider: "indian_kanoon",
   ai: {
     provider: aiProvider,
     apiKey: selectedAiApiKey,

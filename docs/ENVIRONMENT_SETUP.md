@@ -72,9 +72,6 @@ to research history; AI can cite retrieved cases. Keep the token server-side.
 Review licensing, attribution, authentication, shared rate limiting, and
 persistent usage accounting before production use.
 
-The case-search integration is configured only on the backend. Set
-`ECOURTSINDIA_API_TOKEN` and `ECOURTSINDIA_ENABLED=true` to enable the partner
-connection. The backend selects the search source; browser requests and public
-health responses use generic legal-search names. The integration uses the
-partner's v2 case-search API and Bearer token authentication. Partner API usage
-may be billed separately from JURION credits. Keep the token server-side.
+Indian Kanoon is the configured source for legal case search and AI case-law
+retrieval. The separate eCourts India connector is only used for CNR case-detail
+lookups; it is not used as the search or AI retrieval provider.

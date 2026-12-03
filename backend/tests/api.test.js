@@ -10,6 +10,7 @@ const app = require("../src/app");
 const { chunkText, retrieveRelevantChunks } = require("../src/integrations/ai/ragService");
 const { buildPrompt } = require("../src/integrations/ai/promptManager");
 const { mapSearchResponse, mapDocumentResponse } = require("../src/integrations/indianKanoon/kanoonMapper");
+const { isConnectorConfigured: isIndianKanoonConfigured } = require("../src/integrations/indianKanoon/kanoonClient");
 const { verifyPaymentSignature } = require("../src/integrations/payments/paymentProvider");
 const { verifyWebhookSignature } = require("../src/integrations/payments/webhookHandler");
 const { requireRoles, requireInstitutionAccess } = require("../src/middleware/roleMiddleware");
@@ -24,7 +25,7 @@ test("GET /api/v1/health returns ok and integration status without secrets", asy
   assert.equal(res.status, 200);
   assert.equal(res.body.success, true);
   assert.equal(res.body.data.status, "ok");
-  assert.equal(typeof res.body.data.integrations.legalSearchAvailable, "boolean");
+  assert.equal(res.body.data.integrations.legalSearchAvailable, isIndianKanoonConfigured());
   assert.equal("indianKanoonConfigured" in res.body.data.integrations, false);
   assert.equal("ecourtsIndiaConfigured" in res.body.data.integrations, false);
 });
