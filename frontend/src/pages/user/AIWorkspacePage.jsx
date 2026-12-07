@@ -43,6 +43,8 @@ export function AIWorkspacePage() {
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [query, setQuery] = useState("");
+  const [editingIndex, setEditingIndex] = useState(null);
+  const [editingText, setEditingText] = useState("");
   const [files, setFiles] = useState([]);
   const [caseOneText, setCaseOneText] = useState("");
   const [caseTwoText, setCaseTwoText] = useState("");
@@ -307,8 +309,58 @@ export function AIWorkspacePage() {
               <div className="ai-message-avatar">{message.role === "assistant" ? "J" : "You"}</div>
               <div className="ai-message-body">
                 <div className="ai-message-label">{message.role === "assistant" ? "JURION AI" : "You"}</div>
-                <div className="ai-message-content">{message.content || (message.streaming ? "Thinking…" : "")}</div>
+                {message.role === "user" && editingIndex === index ? (
+                  <div className="form-grid" style={{ gap: "8px", marginTop: "6px" }}>
+                    <textarea
+                      rows={3}
+                      value={editingText}
+                      onChange={(e) => setEditingText(e.target.value)}
+                      disabled={busy}
+                    />
+                    <div className="ai-answer-actions">
+                      <button
+                        type="button"
+                        disabled={busy || !editingText.trim()}
+                        onClick={() => {
+                          const nextPrompt = editingText.trim();
+                          setEditingIndex(null);
+                          setEditingText("");
+                          submitPrompt(nextPrompt);
+                        }}
+                      >
+                        Save &amp; Send
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setEditingIndex(null);
+                          setEditingText("");
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="ai-message-content">{message.content || (message.streaming ? "Thinking…" : "")}</div>
+                )}
                 {message.streaming && <span className="ai-stream-cursor" aria-label="Generating response" />}
+                {message.role === "user" && editingIndex !== index && message.content && (
+                  <div className="ai-answer-actions">
+                    <button type="button" onClick={() => copyAnswer(message.content)}>Copy</button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingIndex(index);
+                        setEditingText(message.content);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  </div>
+                )}
                 {message.role === "assistant" && message.citations?.length > 0 && (
                   <div className="ai-source-section">
                     <button type="button" className="ai-source-toggle" onClick={() => setShowSources((value) => !value)}>

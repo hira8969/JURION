@@ -38,7 +38,7 @@ export function Header() {
           <button
             type="button"
             className="mobile-menu-toggle"
-            aria-label=<Icon name={menuOpen ? "close" : "menu"} />
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
           >

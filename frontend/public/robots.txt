@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /admin/
+Disallow: /institution/
+
+Sitemap: https://www.jurion.in/sitemap.xml
+

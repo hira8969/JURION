@@ -1,31 +1,67 @@
 :root {
-  /* Brand Colors */
-  --navy: #17365f;
-  --deep-navy: #111c2d;
-  --red: #a92a32;
-  --white: #ffffff;
-  --paper: #f7f5f0;
-  --ink: #20252c;
-  --muted: #5e6672;
-  --muted-light: #747c86;
-  --line: #e5e2dc;
-  --surface: #f1efea;
-  --success: #2a8c61;
-  --warning: #b67a16;
-  --danger: #b91823;
+  /* ========================================
+     JURION DESIGN SYSTEM — Editorial Intelligence
+     Light mode only. No dark surfaces.
+     ======================================== */
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(24, 29, 36, 0.05);
-  --shadow-md: 0 8px 24px rgba(24, 29, 36, 0.07);
-  --shadow-lg: 0 16px 36px rgba(24, 29, 36, 0.12);
+  /* Brand — mandated palette */
+  --navy-900: #061A38;      /* Deep Navy */
+  --navy-800: #082653;      /* Primary Navy */
+  --navy-700: #123a6b;      /* Hover/active */
+  --red-600: #D51F2A;       /* Accent Red — signal only */
+  --red-700: #b91823;       /* Red hover */
+
+  /* Neutrals — cool paper */
+  --paper: #F5F7FA;         /* App background */
+  --surface: #FFFFFF;       /* Card/surface */
+  --surface-2: #F8FAFC;     /* Nested panel */
+  --ink-900: #17243A;       /* Primary text */
+  --ink-700: #334155;       /* Secondary text */
+  --ink-500: #5B6678;       /* Muted text */
+  --ink-400: #7B8797;       /* Placeholder / disabled */
+  --ink-300: #98A2B3;       /* Subtle */
+  --line: #E4E9F1;          /* Default border */
+  --line-strong: #CDD6E3;   /* Hover/focus border */
+
+  /* Semantic status — used sparingly */
+  --success: #1F8A5B;
+  --success-bg: #E8F6EF;
+  --success-border: #C2EBD6;
+  --warning: #B7791F;
+  --warning-bg: #FDF4E3;
+  --warning-border: #F5E6C8;
+  --danger: #B91823;
+  --danger-bg: #FDECEE;
+  --danger-border: #F6C9CD;
+  --info: #2B5C97;
+  --info-bg: #EAF1FA;
+  --info-border: #CFE0F5;
+
+  /* Signal — red as accent signal */
+  --signal: var(--red-600);
+  --signal-ink: var(--red-700);
+
+  /* Aliases — backward compatibility with existing CSS */
+  --deep-navy: var(--navy-900);
+  --navy: var(--navy-800);
+  --red: var(--red-600);
+  --white: var(--surface);
+  --muted: var(--ink-500);
+  --muted-light: var(--ink-400);
+  --ink: var(--ink-900);
+
+  /* Shadows — subtle elevation */
+  --shadow-sm: 0 1px 2px rgba(11, 26, 45, 0.05);
+  --shadow-md: 0 8px 24px rgba(11, 26, 45, 0.08);
+  --shadow-lg: 0 24px 60px rgba(6, 26, 56, 0.12);
 
   /* Radii */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --radius-pill: 10px;
+  --radius-pill: 999px;
 
-  /* Spacing */
+  /* Space — 4pt scale */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -34,9 +70,26 @@
   --space-6: 24px;
   --space-7: 32px;
   --space-8: 48px;
+  --space-9: 64px;
+  --space-10: 96px;
 
-  /* Typography */
-  --font-sans: "Segoe UI", Inter, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Typography — loaded via index.html preconnect */
+  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 160ms;
+  --duration-slow: 220ms;
+  --easing: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Focus ring — accessible everywhere */
+  --focus-ring: 0 0 0 3px rgba(8, 38, 83, 0.14);
+  --focus-ring-offset: 2px;
+
+  /* Citation rule — signature divider */
+  --citation-rule: 1px solid var(--line);
+  --citation-tick: 12px solid var(--signal);
 }
 
